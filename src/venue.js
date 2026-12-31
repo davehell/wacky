@@ -86,7 +86,7 @@ personMat.onBeforeCompile = (sh) => {
     .replace('#include <begin_vertex>', `#include <begin_vertex>
       vPart = aPart < 0.5 || aPart == 4.0 ? iShirt : aPart == 1.0 || aPart == 5.0 ? iSkin : aPart == 2.0 ? iHair : iHair * 0.35 + vec3(0.03, 0.05, 0.1);
       float beat = time * iMove.y + iMove.x, up = max(0.0, transformed.y - 1.1);
-      if (aPart > 3.5) { transformed.x += sin(beat * 2.0) * 0.42 * up; transformed.y -= up * (1.0 - iMove.z) * 1.25; transformed.z += up * (1.0 - iMove.z) * 0.7; }
+      if (aPart > 3.5) { transformed.x += sin(beat * 2.0) * 0.42 * up * iMove.z; transformed.y -= up * (1.0 - iMove.z) * 1.25; transformed.z += up * (1.0 - iMove.z) * 0.7; }
       transformed.x += sin(beat) * 0.05 * transformed.y;
       transformed.y += abs(sin(beat)) * 0.26 * iMove.z;`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPart;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vPart;');

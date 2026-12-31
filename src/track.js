@@ -4,6 +4,7 @@ import { scene, canvasTex, std, mesh, setSkyTheme, updateSky } from './render.js
 import { groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMaterial, dirtMaterial, strawMaterial, iceMaterial, driftMaterial } from './surfaces.js';
 import { plantAll, mountains, standingGrass, updateNature } from './nature.js';
 import { buildVenue, updateVenue } from './venue.js';
+import { populate, updateLife } from './life.js';
 
 /* ================= Tracks ================= */
 const N = 900, W = 15, LIM = W + 13, LAPS = 3;
@@ -321,11 +322,13 @@ function buildScenery(th) {
   // places taken by tents and the like, where nothing may grow
   const clearings = [];
   const free = (x, z, r) => nearestFull(x, z, 3).d > LIM + r && !nearCut(x, z, CUT_W + r) && !clearings.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + r);
-  buildVenue({
+  const land = {
     N, W, LIM, free, add, frame: trackFrame, middle: [cx, cz],
     place: (i, lat) => [P[i].x + S[i].x * lat, P[i].z + S[i].z * lat, headingAt(i)],
     clear: (x, z, r) => clearings.push({ x, z, r }),
-  });
+  };
+  buildVenue(land);
+  populate(th.scenery, land);
   const spots = [];
   let guard = 0;
   while (spots.length < 520 && guard++ < 20000) {
@@ -408,6 +411,7 @@ function updateScenery(dt, cam) {
   updateSky(dt);
   updateNature(dt, cam);
   updateVenue(dt);
+  updateLife(dt, cam);
   if (!snow.visible) return;
   snow.position.set(cam.x, 0, cam.z);
   for (let i = 0; i < SNOW_N; i++) {
