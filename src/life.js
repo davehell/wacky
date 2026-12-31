@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BufferGeometryUtils } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { col, rnd } from './util.js';
-import { std, mesh } from './render.js';
+import { std, mesh, airTint } from './render.js';
 import { iceMaterial, fbm } from './surfaces.js';
 
 /* ================= Life in the landscape ================= */
@@ -39,10 +39,10 @@ function winged(shape, n, vertex, put) {
   for (let i = 0; i < n; i++) { const [p, q, hue] = put(i); a.set(p, i * 4); b.set(q, i * 4); c.set(new THREE.Color(hue).toArray(), i * 3); }
   g.setAttribute('iA', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(b, 4)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(c, 3));
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, uniforms: { time, eye },
+    side: THREE.DoubleSide, uniforms: { time, eye, air: airTint },
     vertexShader: `attribute vec4 iA; attribute vec4 iB; attribute vec3 iC; uniform float time; uniform vec3 eye; varying vec3 vC;
       void main(){ vec3 p = position; float side = abs(p.x); vC = iC; vec3 w; ${vertex} gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
-    fragmentShader: 'varying vec3 vC; void main(){ gl_FragColor = vec4(vC, 1.0); }',
+    fragmentShader: 'varying vec3 vC; uniform vec3 air; void main(){ gl_FragColor = vec4(vC * air, 1.0); }',
   }));
   m.frustumCulled = false;
   return m;
@@ -149,18 +149,18 @@ const FUNNEL = (() => {
 })();
 function dustDevil(x, z, root) {
   const mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { time },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { time, air: airTint },
     vertexShader: `uniform float time; varying vec2 vU; varying float vN;
       void main(){ vU = uv; vec3 p = position; p.x += sin(time * 1.3 + p.y * 5.0) * 0.07 * p.y; p.z += cos(time * 1.1 + p.y * 4.0) * 0.07 * p.y;
         vec4 mv = modelViewMatrix * vec4(p, 1.0); vN = abs(normalize(normalMatrix * vec3(position.x, 0.0, position.z)).z); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform float time; varying vec2 vU; varying float vN;
+    fragmentShader: `uniform float time; uniform vec3 air; varying vec2 vU; varying float vN;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p, float w){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(h(vec2(mod(i.x, w), i.y)), h(vec2(mod(i.x + 1.0, w), i.y)), f.x), mix(h(vec2(mod(i.x, w), i.y + 1.0)), h(vec2(mod(i.x + 1.0, w), i.y + 1.0)), f.x), f.y); }
       void main(){ float s = vU.x + vU.y * 1.6 - time * 0.9;
         float v = n(vec2(s * 6.0, vU.y * 5.0 - time * 1.2), 6.0) * 0.6 + n(vec2(s * 14.0, vU.y * 13.0 - time * 2.0), 14.0) * 0.4;
         float a = smoothstep(0.12, 0.62, v) * smoothstep(1.0, 0.3, vU.y) * smoothstep(0.0, 0.05, vU.y) * smoothstep(0.0, 0.8, vN);
-        gl_FragColor = vec4(mix(vec3(0.72, 0.5, 0.32), vec3(0.93, 0.76, 0.54), v), a * 0.8); }`,
+        gl_FragColor = vec4(mix(vec3(0.72, 0.5, 0.32), vec3(0.93, 0.76, 0.54), v) * air, a * 0.8); }`,
   });
   const m = new THREE.Mesh(FUNNEL, mat), p = rnd(0, 6); m.scale.set(16, 20, 16); root.add(m);
   movers.push({ root, step(t) { m.position.set(x + Math.sin(t * 0.13 + p) * 14, 0, z + Math.cos(t * 0.17 + p) * 14); } });

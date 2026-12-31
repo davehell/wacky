@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rnd } from './util.js';
-import { scene, canvasTex, renderer } from './render.js';
+import { scene, canvasTex, renderer, airTint } from './render.js';
 
 /* ================= Particles ================= */
 /* ---------- Sparks: small dots of light ---------- */
@@ -52,17 +52,17 @@ const puffTex = canvasTex(128, 128, (g) => {
   }
 });
 const cloud = new THREE.Points(fGeo, new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, uniforms: { map: { value: puffTex }, high: { value: 1 } },
+  transparent: true, depthWrite: false, uniforms: { map: { value: puffTex }, high: { value: 1 }, air: airTint },
   // the depth is taken from the near side of the puff, so the ground does not cut it off in a straight line
   vertexShader: `attribute vec4 aCol; attribute vec2 aShape; uniform float high; varying vec4 vC; varying float vA;
     void main(){ vC = aCol; vA = aShape.y; vec4 mv = modelViewMatrix * vec4(position, 1.0);
       gl_Position = projectionMatrix * mv; gl_PointSize = aShape.x * high * projectionMatrix[1][1] * 0.5 / max(0.1, -mv.z);
       vec4 front = projectionMatrix * vec4(mv.xy, min(-0.6, mv.z + aShape.x * 0.6), 1.0); gl_Position.z = front.z / front.w * gl_Position.w;
       vC.a *= smoothstep(1.5, 5.0, -mv.z); }`,
-  fragmentShader: `uniform sampler2D map; varying vec4 vC; varying float vA;
+  fragmentShader: `uniform sampler2D map; uniform vec3 air; varying vec4 vC; varying float vA;
     void main(){ vec2 p = gl_PointCoord - 0.5; float c = cos(vA), s = sin(vA); vec4 t = texture2D(map, clamp(vec2(p.x * c - p.y * s, p.x * s + p.y * c), -0.5, 0.5) + 0.5);
       // a little lighter on top, where the sun comes from
-      gl_FragColor = vec4(vC.rgb * mix(0.86, 1.06, smoothstep(0.35, -0.35, p.y)), t.a * vC.a); }`,
+      gl_FragColor = vec4(vC.rgb * air * mix(0.86, 1.06, smoothstep(0.35, -0.35, p.y)), t.a * vC.a); }`,
 }));
 cloud.frustumCulled = false; cloud.renderOrder = 3;
 scene.add(cloud);

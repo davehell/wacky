@@ -5,6 +5,7 @@ import { groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMateria
 import { plantAll, mountains, standingGrass, updateNature } from './nature.js';
 import { buildVenue, updateVenue } from './venue.js';
 import { populate, updateLife } from './life.js';
+import { buildLamps } from './lamps.js';
 
 /* ================= Tracks ================= */
 const N = 900, W = 15, LIM = W + 13, LAPS = 3;
@@ -22,7 +23,7 @@ const SURF = {
 
 // ctrl: the circuit's control points; cut: a dirt shortcut from road index a to b; ramps: jumps on the road (index and the half width they cover); zones: ice or sand patches
 // theme: sky from the top down to the horizon, the light, `bounce` the colour of the light coming back up from the
-// ground, `clouds` more or fewer of them, `scenery` the kind of nature (nature.js, surfaces.js)
+// ground, `evening` what is different in the evening, `clouds` more or fewer of them, `scenery` the kind of nature (nature.js, surfaces.js)
 const TRACKS = [
   {
     id: 'sunny', name: 'Slunečný okruh', in: 'na Slunečném okruhu',
@@ -33,6 +34,10 @@ const TRACKS = [
     theme: {
       sky: [0x2f78cf, 0x7db8ec, 0xc9dfee], fog: [180, 2100], hemi: [0xe4f0ff, 0x5d7f3c, 0.4], sun: [0xfff0d8, 1.7],
       bounce: 0x4f6b32, clouds: 0, scenery: 'meadow', swatch: ['#5cb84a', '#9fd6fb'],
+      evening: {
+        sky: [0x3a64ac, 0xf0a878, 0xffd6a0], hemi: [0xffe6d0, 0x6a7440, 0.45], sun: [0xffb56e, 1.75], sunAt: [90, 48, 100], bounce: 0x5f5a34,
+        glow: 0xff9a4a, halo: 3, cloudy: [0xffd2a8, 0xb486a0], air: [1, 0.88, 0.76],
+      },
     },
   },
   {
@@ -44,6 +49,11 @@ const TRACKS = [
     theme: {
       sky: [0x3f7cc4, 0x9cc4e8, 0xdce8f2], fog: [160, 1900], hemi: [0xe6f1ff, 0x9aa9bf, 0.3], sun: [0xfff0dc, 1.2],
       bounce: 0x8c9db5, clouds: 0.04, scenery: 'snow', swatch: ['#eef4fa', '#6f9fd8'],
+      // a clear polar evening: the moon, stars and the northern lights
+      evening: {
+        sky: [0x14265e, 0x3f5ca6, 0xb59ac6], hemi: [0xa9bcff, 0x5f70a0, 0.5], sun: [0xc4d2ff, 0.75], sunAt: [90, 95, -80], bounce: 0x53649a,
+        glow: 0x9db4ff, halo: 1.5, cloudy: [0x9aa4d6, 0x4a5a96], clouds: -0.1, night: 1, air: [0.62, 0.7, 0.95],
+      },
     },
   },
   {
@@ -55,6 +65,10 @@ const TRACKS = [
     theme: {
       sky: [0x2c6fc0, 0x82b8e2, 0xeadbc3], fog: [260, 2400], hemi: [0xfff1d9, 0xb07a45, 0.35], sun: [0xffe8c8, 1.7],
       bounce: 0x8f6238, clouds: -0.09, scenery: 'desert', swatch: ['#e6c48a', '#c8693a'],
+      evening: {
+        sky: [0x47509c, 0xee8468, 0xffbe7e], hemi: [0xffd8c0, 0x9a5c3c, 0.42], sun: [0xffa062, 1.7], sunAt: [80, 44, -110], bounce: 0x85502e,
+        glow: 0xff7a3a, halo: 3, cloudy: [0xffb890, 0xa06a8c], clouds: 0.02, air: [1, 0.82, 0.68],
+      },
     },
   },
 ];
@@ -116,6 +130,8 @@ function surfaceAt(idx, lat, x, z) {
 /* ---------- Building ---------- */
 let root = null;
 const built = new Map();
+// the one being driven
+let current = null;
 const add = (o) => { root.add(o); return o; };
 
 function ribbonFrom(pts, sides, inner, outer, y, vScale, mat, closed) {
@@ -327,8 +343,14 @@ function buildScenery(th) {
     place: (i, lat) => [P[i].x + S[i].x * lat, P[i].z + S[i].z * lat, headingAt(i)],
     clear: (x, z, r) => clearings.push({ x, z, r }),
   };
+  land.glows = [];
   buildVenue(land);
   populate(th.scenery, land);
+  // street lamps by turns on both sides, with an arm over the road; they stand there only in the evening
+  const lamps = [];
+  for (let i = 6, s = 1; i < N - 4; i += 13, s = -s) { const [x, z, h] = land.place(i, s * (LIM + 1.6)); if (free(x, z, 1)) lamps.push([x, z, h - s * Math.PI / 2]); }
+  root.lamps = buildLamps(lamps, land.glows);
+  add(root.lamps);
   const spots = [];
   let guard = 0;
   while (spots.length < 520 && guard++ < 20000) {
@@ -448,13 +470,24 @@ function loadTrack(n) {
     cutPts.push(...b.cutPts); ramps.push(...b.ramps);
   }
   b.root.visible = true;
+  current = b.root;
   snow.visible = track.theme.scenery === 'snow';
-  setSkyTheme(track.theme);
+  showTime();
   return track;
 }
+let evening = false;
+const themes = new Map();
+function showTime() {
+  const th = track.theme;
+  if (!themes.has(th)) themes.set(th, { ...th, ...th.evening });
+  current.lamps.visible = evening;
+  setSkyTheme(evening ? themes.get(th) : th);
+}
+// evening instead of day, here and on the circuits loaded later
+function setEvening(on) { evening = on; if (current) showTime(); }
 const currentTrack = () => track;
 
 export {
   N, W, LIM, LAPS, CUT_W, P, T, S, TL, SEG, TRACKS, SURF, cutPts, ramps,
-  headingAt, nearest, nearestFull, circDist, cutAt, rampLift, surfaceAt, loadTrack, currentTrack, updateScenery,
+  headingAt, nearest, nearestFull, circDist, cutAt, rampLift, surfaceAt, loadTrack, currentTrack, updateScenery, setEvening,
 };

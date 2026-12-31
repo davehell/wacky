@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { $, clamp, rnd, wrapA, store, hex } from './util.js';
-import { stage, renderer, scene, camera, sky, sun } from './render.js';
-import { N, W, LIM, LAPS, CUT_W, P, T, S, SEG, TRACKS, SURF, cutPts, headingAt, nearest, cutAt, rampLift, surfaceAt, loadTrack, currentTrack, updateScenery } from './track.js';
+import { stage, renderer, scene, camera, sky, sun, sunDir } from './render.js';
+import { N, W, LIM, LAPS, CUT_W, P, T, S, SEG, TRACKS, SURF, cutPts, headingAt, nearest, cutAt, rampLift, surfaceAt, loadTrack, currentTrack, updateScenery, setEvening } from './track.js';
 import { CHARS, makeKart, makePortraits } from './characters.js';
 import { ICONS, ITEM_NAMES, boxes, BOX_ROWS, placeBoxes, makeHog, makeFireball, animateFireball, makeIceCream, makeBubble, makeMagnet, makeRainCloud } from './items.js';
 import { MAX_HOGS, hedgehogSpots, placeHedgehogs, pullHedgehogs, updateHedgehogs, collectHedgehogs, resetHedgehogs, hedgehogPicture } from './hedgehogs.js';
 import { clearParticles, puff, emit, updateParticles, burst } from './particles.js';
 import { wheelTracks, landingDust, updateMarks, clearMarks } from './wheels.js';
+import { headlights } from './lamps.js';
 import { showPodium, hidePodium, podiumOn, updatePodium, podiumCamera } from './podium.js';
 import { playSong, stopSong, toggleMusic } from './music.js';
 import { initAudio, sfx, setEngine, setGearBase, updateOpponents, silenceEngine, toggleMute } from './audio.js';
@@ -29,7 +30,7 @@ const CC = [
   // kids' mode: automatic throttle, gentle steering; opponents keep close so there is still a race to win
   { base: 28, ai: 0.98, label: 'Dětský režim', in: 'v dětském režimu' },
 ];
-let ccIdx = 1, selected = 0, trackIdx = 0, kid = store.get('dk-kid') === '1';
+let ccIdx = 1, selected = 0, trackIdx = 0, kid = store.get('dk-kid') === '1', dusk = store.get('dk-dusk') === '1';
 // the cup: all circuits in a row, points for every place; `cup` is null outside a running cup
 const CUP_POINTS = [10, 8, 6, 4, 2, 1];
 let cupMode = store.get('dk-cup') === '1', cup = null;
@@ -43,6 +44,7 @@ const karts = CHARS.map((ch) => {
   scene.add(v.root);
   v.bubble = makeBubble(); v.bubble.visible = false; v.root.add(v.bubble);
   v.magnet = makeMagnet(); v.magnet.visible = false; v.magnet.position.y = 3.9; v.root.add(v.magnet);
+  v.beam = headlights(); v.root.add(v.beam);
   return { ch, v, ai: { t: 0, phase: rnd(0, 6.28), freq: rnd(0.25, 0.45), itemT: 0, hogT: 0, skill: 1 } };
 });
 
@@ -107,6 +109,7 @@ function syncKart(k, dt) {
     v.bubble.material.uniforms.t.value = gTime;
     v.bubble.scale.set(1 + Math.sin(gTime * 7) * 0.03, 1 + Math.sin(gTime * 7 + 2) * 0.03, 1 + Math.sin(gTime * 6 + 4) * 0.03);
   }
+  v.beam.visible = dusk && k.y < 0.3;
   v.magnet.visible = k.magnet > 0;
   if (v.magnet.visible) { v.magnet.rotation.y += dt * 4; v.magnet.position.y = 3.9 + Math.sin(gTime * 5) * 0.15; }
   for (const w of v.wheels) w.rotation.x += (k.speed * dt) / 0.48;
@@ -721,11 +724,19 @@ document.querySelectorAll('#cc button').forEach((b) => b.addEventListener('click
 }));
 document.querySelectorAll('#mode button').forEach((b) => b.addEventListener('click', () => setKid(b.dataset.kid === '1')));
 document.querySelectorAll('#event button').forEach((b) => b.addEventListener('click', () => setCupMode(b.dataset.cup === '1')));
+document.querySelectorAll('#dusk button').forEach((b) => b.addEventListener('click', () => setDusk(b.dataset.dusk === '1')));
 function setCupMode(on) {
   cupMode = on;
   store.set('dk-cup', on ? '1' : '0');
   document.querySelectorAll('#event button').forEach((x) => x.setAttribute('aria-checked', String((x.dataset.cup === '1') === on)));
   show('#tracks', !on); show('#cupHint', on);
+}
+// day or evening, on every circuit
+function setDusk(on) {
+  dusk = on;
+  store.set('dk-dusk', on ? '1' : '0');
+  document.querySelectorAll('#dusk button').forEach((x) => x.setAttribute('aria-checked', String((x.dataset.dusk === '1') === on)));
+  setEvening(on);
 }
 function setKid(on) {
   kid = on;
@@ -1168,7 +1179,7 @@ function frameUpdate(dt) {
   }
   updateCamera(dt);
   sky.position.copy(camera.position);
-  sun.position.set(player.x + 70, 140, player.z + 50);
+  sun.position.set(player.x, 0, player.z).addScaledVector(sunDir, 165);
   sun.target.position.set(player.x, 0, player.z);
   if (state === 'race' || state === 'done' || state === 'countdown') updateHud();
 }
@@ -1187,6 +1198,7 @@ function loop(now) {
 // boot
 ccIdx = clamp(Number(store.get('dk-cc') ?? 1) || 0, 0, 2);
 document.querySelectorAll('#cc button').forEach((x) => x.setAttribute('aria-checked', String(Number(x.dataset.cc) === ccIdx)));
+setDusk(dusk);
 selectTrack(clamp(Number(store.get('dk-track')) || 0, 0, TRACKS.length - 1));
 setCupMode(cupMode);
 selectChar(clamp(Number(store.get('dk-char')) || 0, 0, CHARS.length - 1));

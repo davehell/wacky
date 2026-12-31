@@ -220,8 +220,9 @@ function balloon(c1, c2, c3) {
 
 /* ---------- Everything in its place ---------- */
 // place(i, lat): a point beside the road [x, z, heading]; free(x, z, r): nothing else within r metres;
-// clear(x, z, r): keep trees and grass away from there; frame(i, lat): a group standing there
-function buildVenue({ N, W, LIM, place, free, clear, frame, add, middle }) {
+// clear(x, z, r): keep trees and grass away from there; frame(i, lat): a group standing there;
+// glows: points that shine in the evening
+function buildVenue({ N, W, LIM, place, free, clear, frame, add, middle, glows }) {
   frame(0, 0).add(gantry(W + 2.4));
   const seated = [], visitors = [], poles = [];
   const spin = new THREE.Matrix4();
@@ -239,6 +240,7 @@ function buildVenue({ N, W, LIM, place, free, clear, frame, add, middle }) {
     spin.makeRotationY(h).setPosition(g.position);
     for (const a of audience(170)) { const p = v3(a[0], a[1], a[2]).applyMatrix4(spin); seated.push([p.x, p.y, p.z, a[3] + h]); }
     for (let n = 0; n < 4; n++) { const p = v3(ROWS * DEEP + 0.7, 9.6, (n / 3 - 0.5) * (LEN - 4)).applyMatrix4(spin); poles.push([p.x, p.y, p.z]); }
+    for (let n = 0; n < 7; n++) { const p = v3(-1.6, 11, (n / 6 - 0.5) * (LEN - 2)).applyMatrix4(spin); glows.push([p.x, p.y, p.z]); }
   }
   // tents and their visitors on the other side of the start
   const colours = [[0xe0344c, 0xf4f1ea], [0x2f6fe0, 0xf4f1ea], [0xffc02e, 0xf4f1ea], [0x0ab09e, 0xf4f1ea], [0xf7662a, 0xf4f1ea]];

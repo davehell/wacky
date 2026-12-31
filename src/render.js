@@ -44,12 +44,16 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
 
-// the direction towards the sun, the same as main.js keeps it relative to the player
-const SUN_DIR = new THREE.Vector3(70, 140, 50).normalize();
+// the direction towards the sun, set by the theme; main.js keeps the light there relative to the player
+const sunDir = new THREE.Vector3();
+// what the daylight does to things that are not lit by it, such as smoke and dust
+const airTint = { value: new THREE.Color(1, 1, 1) };
 const skies = new Map();
 // Sky, fog and light of a circuit's theme; the sky is painted once and then kept
 function setSkyTheme(th) {
-  if (!skies.has(th)) { const tex = paintSky(renderer, th, SUN_DIR); skies.set(th, { mat: skyMaterial(tex), env: skyLight(renderer, tex, th.bounce) }); }
+  sunDir.set(...(th.sunAt || [70, 140, 50])).normalize();
+  airTint.value.setRGB(...(th.air || [1, 1, 1]));
+  if (!skies.has(th)) { const tex = paintSky(renderer, th, sunDir); skies.set(th, { mat: skyMaterial(tex), env: skyLight(renderer, tex, th.bounce) }); }
   sky.material = skies.get(th).mat;
   scene.environment = skies.get(th).env;
   // the fog is mixed in after the conversion to screen colours, so for a true match with the horizon its
@@ -137,4 +141,4 @@ function snapshots(objects, frame, size = 192) {
   }
 }
 
-export { stage, renderer, MAX_ANISO, scene, camera, sky, sun, canvasTex, dataTex, normalTex, std, mesh, snapshots, setSkyTheme, updateSky };
+export { stage, renderer, MAX_ANISO, scene, camera, sky, sun, sunDir, airTint, canvasTex, dataTex, normalTex, std, mesh, snapshots, setSkyTheme, updateSky };

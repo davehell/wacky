@@ -45,6 +45,9 @@ const DARK = join(
   // the black inside of the exhausts
   both((s) => at(new THREE.CircleGeometry(0.13, 16), s * 0.35, 0.61, -1.86, 0, Math.PI)),
 );
+// round headlamps on the nose: chrome shells and the glass in them
+const SHELLS = both((s) => at(lathe([[0, -0.12], [0.09, -0.1], [0.14, 0], [0.15, 0.07], [0.125, 0.07]], 18), s * 0.44, 0.93, 1.45, Math.PI / 2));
+const GLASS = join(both((s) => at(new THREE.SphereGeometry(0.128, 14, 8).scale(1, 1, 0.4), s * 0.44, 0.93, 1.5)));
 const pipe = () => lathe([[0.1, 0.3], [0.1, 0.05], [0.13, 0], [0.13, -0.18], [0.185, -0.24], [0.19, -0.27], [0.165, -0.28], [0.135, -0.2]], 20);
 const CHROME = join(
   both((s) => at(pipe(), s * 0.35, 0.61, -1.66, Math.PI / 2)),
@@ -55,6 +58,7 @@ const CHROME = join(
   at(tube(0.045, 1.5, 10), 0, 0.72, 1.86, 0, 0, Math.PI / 2),
   both((s) => at(tube(0.04, 0.3, 8), s * 0.6, 0.66, 1.75, Math.PI / 2.6)),
   at(tube(0.035, 0.5, 8), 0, 1.12, 0.52, -0.9),
+  SHELLS,
 );
 const LAMPS = join(both((s) => at(box(0.22, 0.13, 0.08, 0.035), s * 0.69, 0.6, -1.5)));
 
@@ -106,6 +110,7 @@ function makeChassis(hex) {
   body.add(
     mesh(PAINTED, paint(hex)), mesh(STRIPE, paint(0xf6f4ee)), mesh(DARK, dark), mesh(CHROME, chrome),
     mesh(LAMPS, std(0xe0142c, { roughness: 0.15, envMapIntensity: 1, emissive: col(0x7a0812) })),
+    mesh(GLASS, std(0xfff6dc, { roughness: 0.1, envMapIntensity: 1, emissive: col(0x8a7a50) })),
   );
   const wheels = [], pivots = [];
   for (const [x, z, front] of [[-1.05, 1.05, 1], [1.05, 1.05, 1], [-1.08, -1.0, 0], [1.08, -1.0, 0]]) {
