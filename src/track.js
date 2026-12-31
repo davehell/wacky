@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { col, rnd } from './util.js';
+import { rnd } from './util.js';
 import { scene, canvasTex, std, mesh, setSkyTheme, updateSky } from './render.js';
 import { groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMaterial, dirtMaterial, strawMaterial, iceMaterial, driftMaterial } from './surfaces.js';
 import { plantAll, mountains, standingGrass, updateNature } from './nature.js';
+import { buildVenue, updateVenue } from './venue.js';
 
 /* ================= Tracks ================= */
 const N = 900, W = 15, LIM = W + 13, LAPS = 3;
@@ -145,12 +146,6 @@ function patch(a, b, inner, outer, y, vScale, mat) {
 
 const checkTex = canvasTex(160, 32, (g) => { for (let x = 0; x < 20; x++) for (let y = 0; y < 4; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#fff'; g.fillRect(x * 8, y * 8, 8, 8); } });
 checkTex.magFilter = THREE.NearestFilter;
-const bannerTex = canvasTex(1024, 128, (c, w, h) => {
-  c.fillStyle = '#14213d'; c.fillRect(0, 0, w, h);
-  c.fillStyle = '#ffc93c'; c.font = '72px Bungee, Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText('DIVOKÁ KOLA', w / 2, h / 2 + 4);
-  c.fillStyle = '#ef476f'; c.fillRect(0, 0, w, 8); c.fillRect(0, h - 8, w, 8);
-}, false, true);
 // yellow and black chevrons on the jumps
 const rampTex = canvasTex(128, 128, (g, w, h) => {
   g.fillStyle = '#ffc93c'; g.fillRect(0, 0, w, h);
@@ -302,8 +297,8 @@ function addRamp(x, z, fx, fz, half) {
   add(m);
 }
 
-// Standing grass everywhere but on the road with its verges, on the shortcut and under the grandstand
-function plantGrass(kind, bb) {
+// Standing grass everywhere but on the road with its verges, on the shortcut and in the clearings
+function plantGrass(kind, bb, clearings) {
   const S = 1024, x0 = bb.minX - 60, z0 = bb.minZ - 60, w = bb.maxX - bb.minX + 120, h = bb.maxZ - bb.minZ + 120;
   const mask = canvasTex(S, S, (g) => {
     g.fillStyle = '#fff'; g.fillRect(0, 0, S, S);
@@ -312,7 +307,8 @@ function plantGrass(kind, bb) {
     const line = (pts, width, closed) => { g.beginPath(); for (const p of pts) g.lineTo(p.x, p.z); if (closed) g.closePath(); g.lineWidth = width; g.stroke(); };
     line(P, (W + 5.4) * 2, true);
     if (cutPts.length) line(cutPts, (CUT_W + 0.6) * 2, false);
-    if (standPos) { g.beginPath(); g.arc(standPos.x, standPos.z, 19, 0, 7); g.fillStyle = '#000'; g.fill(); }
+    g.fillStyle = '#000';
+    for (const c of clearings) { g.beginPath(); g.arc(c.x, c.z, c.r * 0.75, 0, 7); g.fill(); }
   });
   mask.flipY = false; mask.generateMipmaps = false; mask.minFilter = THREE.LinearFilter;
   standingGrass(kind, mask, new THREE.Vector4(x0, z0, w, h), add);
@@ -321,7 +317,15 @@ function plantGrass(kind, bb) {
 function buildScenery(th) {
   const bb = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
   for (const p of P) { bb.minX = Math.min(bb.minX, p.x); bb.maxX = Math.max(bb.maxX, p.x); bb.minZ = Math.min(bb.minZ, p.z); bb.maxZ = Math.max(bb.maxZ, p.z); }
-  const free = (x, z, r) => nearestFull(x, z, 3).d > LIM + r && !nearCut(x, z, CUT_W + r) && !(standPos && Math.hypot(x - standPos.x, z - standPos.z) < 30);
+  const cx = (bb.minX + bb.maxX) / 2, cz = (bb.minZ + bb.maxZ) / 2;
+  // places taken by tents and the like, where nothing may grow
+  const clearings = [];
+  const free = (x, z, r) => nearestFull(x, z, 3).d > LIM + r && !nearCut(x, z, CUT_W + r) && !clearings.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + r);
+  buildVenue({
+    N, W, LIM, free, add, frame: trackFrame, middle: [cx, cz],
+    place: (i, lat) => [P[i].x + S[i].x * lat, P[i].z + S[i].z * lat, headingAt(i)],
+    clear: (x, z, r) => clearings.push({ x, z, r }),
+  });
   const spots = [];
   let guard = 0;
   while (spots.length < 520 && guard++ < 20000) {
@@ -329,9 +333,8 @@ function buildScenery(th) {
     if (free(x, z, 5)) spots.push([x, z, rnd(0.75, 1.5), Math.random()]);
   }
   plantAll(th.scenery, spots, add);
-  const cx = (bb.minX + bb.maxX) / 2, cz = (bb.minZ + bb.maxZ) / 2;
   mountains(th.scenery, cx, cz, Math.hypot(bb.maxX - cx, bb.maxZ - cz) + 175, add);
-  plantGrass(th.scenery, bb);
+  plantGrass(th.scenery, bb, clearings);
   if (th.scenery !== 'snow') return;
   // snowmen watching the race
   for (let n = 0; n < 16; n++) {
@@ -350,7 +353,6 @@ function buildScenery(th) {
   }
 }
 
-let standPos = null;
 function buildTrack(tr) {
   const kind = tr.theme.scenery;
   // in a grid: one huge square is too imprecise in depth and would show through the road under the camera
@@ -385,54 +387,8 @@ function buildTrack(tr) {
     const line = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, 2.4), new THREE.MeshStandardMaterial({ map: checkTex, roughness: 0.8 }));
     line.rotation.x = -Math.PI / 2; line.position.y = 0.05; line.receiveShadow = true;
     g.add(line);
-    const post = new THREE.BoxGeometry(0.8, 8, 0.8), postM = std(0x14213d);
-    for (const s of [-1, 1]) { const p = mesh(post, postM); p.position.set(s * (W + 2), 4, 0); g.add(p); }
-    const bm = new THREE.MeshStandardMaterial({ map: bannerTex, roughness: 0.6 });
-    const side = std(0x14213d);
-    const banner = mesh(new THREE.BoxGeometry((W + 2) * 2 + 0.8, 2.2, 0.5), [side, side, side, side, bm, bm]);
-    banner.position.set(0, 8.2, 0);
-    g.add(banner);
   }
 
-  // grandstand with a crowd beside the start straight
-  standPos = null;
-  {
-    const iS = N - 40;
-    for (const sd of [1, -1]) {
-      const lat = sd * (LIM + 9);
-      const x = P[iS].x + S[iS].x * lat, z = P[iS].z + S[iS].z * lat;
-      const nf = nearestFull(x, z);
-      if (circDist(nf.i, iS) > 30 || nearCut(x, z, CUT_W + 20)) continue;
-      standPos = { x, z };
-      const g = trackFrame(iS, sd * (LIM + 3));
-      const steps = 5, len = 34;
-      for (let k = 0; k < steps; k++) {
-        const h = (k + 1) * 1.1;
-        const b = mesh(new THREE.BoxGeometry(2.2, h, len), std(k % 2 ? 0xdfe6ee : 0xf5f7fa));
-        b.position.set(sd * (k * 2.2 + 1.1), h / 2, 0);
-        g.add(b);
-      }
-      const roof = mesh(new THREE.BoxGeometry(13, 0.4, len + 2), std(0xef476f));
-      roof.position.set(sd * 5.5, 9.5, 0); roof.rotation.z = -sd * 0.08;
-      g.add(roof);
-      for (const zz of [-len / 2, 0, len / 2]) { const p = mesh(new THREE.BoxGeometry(0.4, 9.5, 0.4), std(0x14213d)); p.position.set(sd * 10.8, 4.75, zz); g.add(p); }
-      const crowdN = 150;
-      const crowd = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.28, 0.34, 1.1, 6).translate(0, 0.55, 0), new THREE.MeshStandardMaterial({ roughness: 0.8 }), crowdN);
-      const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.26, 8, 6).translate(0, 1.35, 0), new THREE.MeshStandardMaterial({ roughness: 0.7 }), crowdN);
-      const shirts = [0xef476f, 0xffc93c, 0x06b6a4, 0x3a86ff, 0x8338ec, 0xfb5607, 0xffffff];
-      const skins = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
-      const m4 = new THREE.Matrix4();
-      for (let n = 0; n < crowdN; n++) {
-        const k = n % steps;
-        m4.makeTranslation(sd * (k * 2.2 + 1.1 + rnd(-0.5, 0.5)), (k + 1) * 1.1, rnd(-len / 2 + 1, len / 2 - 1));
-        crowd.setMatrixAt(n, m4); heads.setMatrixAt(n, m4);
-        crowd.setColorAt(n, col(shirts[n % shirts.length])); heads.setColorAt(n, col(skins[n % skins.length]));
-      }
-      crowd.castShadow = heads.castShadow = true;
-      g.add(crowd, heads);
-      break;
-    }
-  }
   buildScenery(tr.theme);
 }
 
@@ -451,6 +407,7 @@ scene.add(snow);
 function updateScenery(dt, cam) {
   updateSky(dt);
   updateNature(dt, cam);
+  updateVenue(dt);
   if (!snow.visible) return;
   snow.position.set(cam.x, 0, cam.z);
   for (let i = 0; i < SNOW_N; i++) {
@@ -481,11 +438,10 @@ function loadTrack(n) {
     root = new THREE.Group();
     scene.add(root);
     buildTrack(track);
-    b = { root, cutPts: cutPts.slice(), ramps: ramps.slice(), standPos };
+    b = { root, cutPts: cutPts.slice(), ramps: ramps.slice() };
     built.set(track.id, b);
   } else {
     cutPts.push(...b.cutPts); ramps.push(...b.ramps);
-    standPos = b.standPos;
   }
   b.root.visible = true;
   snow.visible = track.theme.scenery === 'snow';
