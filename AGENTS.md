@@ -24,7 +24,8 @@ The audience is children: characters must be cute and recognisable at a glance, 
 | `src/surfaces.js`   | ground, road, verge, curb, fence, shortcut, ice and sand materials for each kind of nature, noise |
 | `src/nature.js`     | trees, cacti, rocks, the mountains on the horizon and the standing grass           |
 | `src/sky.js`        | the painted sky with clouds and the light it gives                                 |
-| `src/characters.js` | the six animal drivers, their karts and menu portraits                             |
+| `src/characters.js` | the six animal drivers and their menu portraits                                    |
+| `src/karts.js`      | the kart itself: bodywork with glossy paint, wheels, exhausts                      |
 | `src/items.js`      | item boxes, hedgehog projectile, fireball, ice-cream hazard, HUD icons             |
 | `src/hedgehogs.js`  | hedgehogs sitting on the road as ammo pickups, their activities and props         |
 | `src/podium.js`     | the podium after the finish: blocks, confetti, the cup and each animal's cheering  |

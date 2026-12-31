@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { col } from './util.js';
 import { canvasTex, std, mesh, snapshots } from './render.js';
+import { makeChassis } from './karts.js';
 
 /* ================= Characters & karts ================= */
 const CHARS = [
@@ -228,37 +229,9 @@ function makePortraits() {
 }
 
 function makeKart(ch) {
-  const root = new THREE.Group(), body = new THREE.Group();
-  root.add(body);
-  const paint = std(ch.kart, { roughness: 0.32, metalness: 0.15 });
-  const dark = std(0x23262f, { roughness: 0.8 }), chrome = std(0xd7dde6, { metalness: 0.75, roughness: 0.25 });
-  const add = (geo, mat, x, y, z, parent = body) => { const m = mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
-  add(new THREE.BoxGeometry(1.7, 0.3, 3.0), paint, 0, 0.55, 0);
-  add(new THREE.BoxGeometry(1.3, 0.32, 1.1), paint, 0, 0.78, 1.15).rotation.x = 0.22;
-  for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.5, 0.42, 1.8), paint, s * 0.95, 0.62, -0.1);
-  add(new THREE.BoxGeometry(2.1, 0.22, 0.35), dark, 0, 0.5, 1.72);
-  add(new THREE.BoxGeometry(1.2, 0.9, 0.25), dark, 0, 1.05, -0.95);
-  add(new THREE.BoxGeometry(2.0, 0.1, 0.55), paint, 0, 1.6, -1.55);
-  for (const s of [-1, 1]) {
-    add(new THREE.BoxGeometry(0.1, 0.75, 0.2), dark, s * 0.6, 1.22, -1.5);
-    add(new THREE.CylinderGeometry(0.14, 0.18, 0.5, 10), chrome, s * 0.35, 0.72, -1.65).rotation.x = Math.PI / 2;
-  }
-  add(new THREE.TorusGeometry(0.22, 0.05, 8, 18), dark, 0, 1.28, 0.35).rotation.x = -0.9;
-  const wGeo = new THREE.CylinderGeometry(0.48, 0.48, 0.44, 18).rotateZ(Math.PI / 2);
-  const hubGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.46, 10).rotateZ(Math.PI / 2);
-  const wheels = [], pivots = [];
-  for (const [x, z, front] of [[-1.05, 1.05, 1], [1.05, 1.05, 1], [-1.08, -1.0, 0], [1.08, -1.0, 0]]) {
-    const pv = new THREE.Group(); pv.position.set(x, 0.48, z); root.add(pv);
-    const w = new THREE.Group(); pv.add(w);
-    w.add(mesh(wGeo, dark), mesh(hubGeo, chrome));
-    wheels.push(w);
-    if (front) pivots.push(pv);
-  }
-  const driver = makeDriver(ch);
-  body.add(driver.group);
-  const head = driver.head;
-  const stars = makeStars(driver.face);
-  return { root, body, wheels, pivots, head, stars };
+  const kart = makeChassis(ch.kart), driver = makeDriver(ch);
+  kart.body.add(driver.group);
+  return { ...kart, head: driver.head, stars: makeStars(driver.face) };
 }
 
 /* ---------- Dizzy stars ---------- */
