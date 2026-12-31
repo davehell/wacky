@@ -321,10 +321,12 @@ function paceMul(k) {
   return skill - clamp((-gap - 12) / (kid ? 400 : 120), 0, kid ? 0.1 : 0.5);
 }
 
-// Kids' mode: a kart that wanders far off the road, or turns round the wrong way, is put back
-// in the middle of the road after a moment, with a puff of cloud
-function rescueKid(k, dt) {
-  const lost = (Math.abs(k.lat) > W + 6 && k.surf !== SURF.dirt) || k.wrongT > 1.5;
+// The player's kart that is stuck against a fence with the throttle on (a touch screen has no reverse) or
+// drives the wrong way is put back in the middle of the road after a moment, with a puff of cloud;
+// in kids' mode also when it wanders far off the road
+function rescue(k, dt) {
+  const stuck = k.thr && Math.hypot(k.vx, k.vz) < 3 && Math.abs(k.lat) > W;
+  const lost = stuck || k.wrongT > 1.5 || (k.kid && Math.abs(k.lat) > W + 6 && k.surf !== SURF.dirt);
   k.lostT = lost && k.spin <= 0 ? (k.lostT || 0) + dt : 0;
   if (k.lostT < 1.2) return;
   burst(k.x, 1.2, k.z, 24, 1, 1, 1);
@@ -898,7 +900,7 @@ function simulate(dt) {
         el.cd.classList.remove('pop'); void el.cd.offsetWidth; el.cd.classList.add('pop');
       }
     }
-    if (k.kid && !k.finished) rescueKid(k, dt);
+    if (k.isPlayer && !k.finished) rescue(k, dt);
     if (k.isPlayer && !k.finished) {
       const dot = k.vx * T[k.idx].x + k.vz * T[k.idx].z;
       k.wrongT = dot < -4 ? k.wrongT + dt : 0;
