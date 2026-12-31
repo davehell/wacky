@@ -40,15 +40,13 @@ body {
 .stat--lap { font-size: clamp(40px, 4.8vw, 62px); }
 .hud__tr { position: absolute; right: calc(20px + env(safe-area-inset-right, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); }
 .slot {
-  width: 84px; height: 84px; border-radius: 20px; background: var(--paper);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  width: 84px; height: 84px; border-radius: 20px; background: var(--paper-solid);
   border: 4px solid #fff; box-shadow: 0 5px 0 var(--ink); display: grid; place-items: center;
 }
 .slot svg { width: 58px; height: 58px; }
 .slot.pop { animation: bump 0.3s ease-out; }
 .ammo {
-  position: relative; width: 84px; height: 84px; border-radius: 20px; background: var(--paper);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  position: relative; width: 84px; height: 84px; border-radius: 20px; background: var(--paper-solid);
   border: 4px solid #fff; box-shadow: 0 5px 0 var(--ink); display: grid; place-items: center;
 }
 .ammo svg, .ammo img { width: 62px; height: 62px; display: block; }
@@ -75,7 +73,7 @@ body {
 .hud__tl { position: absolute; left: calc(20px + env(safe-area-inset-left, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); }
 #mini {
   width: clamp(140px, 16vw, 220px); aspect-ratio: 1; max-width: 100%; border-radius: 22px; display: block;
-  background: var(--paper); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 4px 0 rgba(20, 33, 61, 0.3);
+  background: var(--paper-solid); box-shadow: 0 4px 0 rgba(20, 33, 61, 0.3);
 }
 /* drift charge bolts, bottom centre, shown only while drifting */
 .drift {
