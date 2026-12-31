@@ -9,13 +9,13 @@ const N = 900, W = 15, LIM = W + 13, LAPS = 3;
 // half width of the dirt shortcut
 const CUT_W = 7;
 
-// Surfaces a kart can be on: how fast it may go, how well it grips and what it kicks up
+// Surfaces a kart can be on: how fast it may go and how well it grips (what it kicks up is in wheels.js)
 const SURF = {
-  road: { speed: 1, grip: 1, rumble: 0, dust: null },
-  off: { speed: 0.48, grip: 0.5, rumble: 1, dust: [0.32, 0.27, 0.16] },
-  dirt: { speed: 0.58, grip: 0.75, rumble: 0.5, dust: [0.45, 0.33, 0.2] },
-  ice: { speed: 1, grip: 0.3, rumble: 0, dust: [0.75, 0.9, 1] },
-  sand: { speed: 0.72, grip: 0.8, rumble: 0.6, dust: [0.85, 0.66, 0.4] },
+  road: { speed: 1, grip: 1, rumble: 0 },
+  off: { speed: 0.48, grip: 0.5, rumble: 1 },
+  dirt: { speed: 0.58, grip: 0.75, rumble: 0.5 },
+  ice: { speed: 1, grip: 0.3, rumble: 0 },
+  sand: { speed: 0.72, grip: 0.8, rumble: 0.6 },
 };
 
 // ctrl: the circuit's control points; cut: a dirt shortcut from road index a to b; ramps: jumps on the road (index and the half width they cover); zones: ice or sand patches

@@ -5,7 +5,8 @@ import { N, W, LIM, LAPS, CUT_W, P, T, S, SEG, TRACKS, SURF, cutPts, headingAt, 
 import { CHARS, makeKart, makePortraits } from './characters.js';
 import { ICONS, ITEM_NAMES, boxes, BOX_ROWS, placeBoxes, makeHog, makeFireball, animateFireball, makeIceCream, makeBubble, makeMagnet, makeRainCloud } from './items.js';
 import { MAX_HOGS, hedgehogSpots, placeHedgehogs, pullHedgehogs, updateHedgehogs, collectHedgehogs, resetHedgehogs, hedgehogPicture } from './hedgehogs.js';
-import { parts, emit, updateParticles, burst } from './particles.js';
+import { clearParticles, puff, emit, updateParticles, burst } from './particles.js';
+import { wheelTracks, landingDust, updateMarks, clearMarks } from './wheels.js';
 import { showPodium, hidePodium, podiumOn, updatePodium, podiumCamera } from './podium.js';
 import { playSong, stopSong, toggleMusic } from './music.js';
 import { initAudio, sfx, setEngine, setGearBase, updateOpponents, silenceEngine, toggleMute } from './audio.js';
@@ -306,13 +307,13 @@ function stepKart(k, inp, dt) {
 
   // effects
   const rx = k.x - fx * 1.3, rz = k.z - fz * 1.3;
-  if (k.drifting && Math.random() < 0.9) {
-    const c = k.driftCharge > DRIFT_BIG ? [1, 0.5, 0.12] : k.driftCharge > DRIFT_MINI ? [0.3, 0.65, 1] : [0.5, 0.5, 0.5];
+  // coloured sparks tell how far the drift is charged
+  if (k.drifting && k.driftCharge > DRIFT_MINI && Math.random() < 0.9) {
+    const c = k.driftCharge > DRIFT_BIG ? [1, 0.5, 0.12] : [0.3, 0.65, 1];
     for (const sgn of [-1, 1]) emit(rx + fz * sgn * 1.05, 0.3, rz - fx * sgn * 1.05, rnd(-2, 2), rnd(1, 4), rnd(-2, 2), c[0], c[1], c[2], 0.35, 12);
   }
   if (k.boost > 0) emit(k.x - fx * 1.9, 0.75 + k.y, k.z - fz * 1.9, -fx * 8 + rnd(-1, 1), rnd(0, 2), -fz * 8 + rnd(-1, 1), 1, rnd(0.35, 0.6), 0.1, 0.25);
-  const dust = surf.dust;
-  if (dust && Math.abs(k.speed) > 8 && Math.random() < 0.6) emit(rx, 0.4, rz, rnd(-1.5, 1.5), rnd(1, 3), rnd(-1.5, 1.5), dust[0], dust[1], dust[2], 0.6, 2);
+  wheelTracks(k, gTime, dt);
 }
 
 function takeOff(k) {
@@ -323,8 +324,7 @@ function takeOff(k) {
 function land(k) {
   k.air = false; k.hopV = 2.2; k.shake = Math.max(k.shake, 0.4);
   k.boost = Math.max(k.boost, 0.45);
-  const d = k.surf && k.surf.dust ? k.surf.dust : [0.8, 0.78, 0.72];
-  for (let n = 0; n < 16; n++) emit(k.x + rnd(-1.5, 1.5), 0.3, k.z + rnd(-1.5, 1.5), rnd(-5, 5), rnd(1, 3), rnd(-5, 5), d[0], d[1], d[2], 0.6, 4);
+  landingDust(k);
   if (k.isPlayer) sfx.land();
 }
 
@@ -393,7 +393,7 @@ function crash(k, s, x, z) {
   const ax = k.x - x, az = k.z - z, al = Math.hypot(ax, az) || 1;
   k.pushX += (ax / al) * (4 + 8 * s); k.pushZ += (az / al) * (4 + 8 * s);
   burst(x, 0.7, z, Math.round(8 + 14 * s), 1, 0.75, 0.35);
-  for (let n = 0; n < 8; n++) emit(x, 0.4, z, rnd(-3, 3), rnd(1, 3), rnd(-3, 3), 0.45, 0.4, 0.33, 0.7, 3);
+  for (let n = 0; n < 7; n++) puff(x, 0.5, z, rnd(-3, 3), rnd(1, 3), rnd(-3, 3), 0.8, 0.77, 0.72, 0.4, 0.8, 2.6, rnd(0.5, 0.9));
   if (k.isPlayer) sfx.crash(s);
 }
 
@@ -756,6 +756,7 @@ function clearField() {
   for (const h of hazards) scene.remove(h.m);
   for (const c of rainClouds) scene.remove(c.m);
   projectiles.length = hazards.length = rainClouds.length = 0;
+  clearMarks();
 }
 function startRace() {
   initAudio();
@@ -767,7 +768,7 @@ function startRace() {
   clearField();
   for (const b of boxes) { b.respawn = 0; b.m.visible = true; }
   resetHedgehogs();
-  for (const q of parts) q.life = 0;
+  clearParticles();
   finishCount = 0; raceTime = 0; aiShotT = 0; cdT = 3.6; cdShown = null; launchAt = null; doneT = 0;
   state = 'countdown'; paused = false;
   camH = player.h; camHit = 0;
@@ -1163,7 +1164,7 @@ function frameUpdate(dt) {
     if (podiumOn()) updatePodium(dt, gTime);
     else for (const k of karts) syncKart(k, state === 'menu' || state === 'countdown' ? 0 : dt);
     if (state === 'menu') player.v.head.rotation.y = Math.sin(gTime * 1.3) * 0.4;
-    updateParticles(dt);
+    updateParticles(dt); updateMarks();
   }
   updateCamera(dt);
   sky.position.copy(camera.position);

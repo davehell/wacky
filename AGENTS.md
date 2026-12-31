@@ -29,7 +29,8 @@ The audience is children: characters must be cute and recognisable at a glance, 
 | `src/items.js`      | item boxes, hedgehog projectile, fireball, ice-cream hazard, HUD icons             |
 | `src/hedgehogs.js`  | hedgehogs sitting on the road as ammo pickups, their activities and props         |
 | `src/podium.js`     | the podium after the finish: blocks, confetti, the cup and each animal's cheering  |
-| `src/particles.js`  | pooled additive particles                                                          |
+| `src/particles.js`  | pooled particles: sparks of light and soft puffs of smoke and dust                 |
+| `src/wheels.js`     | dust, snow and smoke from the wheels, skid marks and ruts                          |
 | `src/audio.js`      | Web Audio: synthesised engine, opponents' engines with doppler, wind, skid, sfx    |
 | `src/music.js`      | background music composed on the fly: songs, instruments, scheduler                |
 | `src/menunav.js`    | walking over the menu, pause and results by keyboard and gamepad                   |
