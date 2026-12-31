@@ -61,7 +61,8 @@
 </div>
 
 <section class="overlay" id="menu">
-  <div class="panel">
+  <div class="panel panel--menu">
+    <div class="menu-scroll">
     <div class="menu-btns">
       <button class="icon-btn" id="musicBtn" aria-label="Hudba"><svg viewBox="0 0 20 20" id="musicIcon"></svg></button>
       <button class="icon-btn" id="muteBtn" aria-label="Zvuk"><svg viewBox="0 0 20 20" id="muteIcon"></svg></button>
@@ -93,7 +94,6 @@
         <button role="radio" data-cc="2" aria-checked="false">150 cc</button>
       </div>
     </div>
-    <button class="big" id="startBtn">Na start</button>
     <p class="best" id="best"></p>
     <h2>Ovládání</h2>
     <dl class="keys">
@@ -104,6 +104,9 @@
       <dt><kbd>Esc</kbd> <kbd>M</kbd> <kbd>H</kbd></dt><dd>pauza, zvuk, hudba</dd>
       <dt>Gamepad</dt><dd><span class="race-only">RT plyn, LT brzda, RB drift, </span>X nebo Y střelba</dd>
     </dl>
+    </div>
+    <!-- always in view, only the choices above it scroll -->
+    <div class="menu-foot"><button class="big" id="startBtn">Na start</button></div>
   </div>
 </section>
 
