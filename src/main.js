@@ -8,6 +8,7 @@ import { MAX_HOGS, hedgehogSpots, placeHedgehogs, pullHedgehogs, updateHedgehogs
 import { clearParticles, puff, emit, updateParticles, burst } from './particles.js';
 import { wheelTracks, landingDust, updateMarks, clearMarks } from './wheels.js';
 import { headlights } from './lamps.js';
+import { turbo, updateTurbo, contactShadow, updateGlow } from './glow.js';
 import { showPodium, hidePodium, podiumOn, updatePodium, podiumCamera } from './podium.js';
 import { playSong, stopSong, toggleMusic } from './music.js';
 import { initAudio, sfx, setEngine, setGearBase, updateOpponents, silenceEngine, toggleMute } from './audio.js';
@@ -45,6 +46,8 @@ const karts = CHARS.map((ch) => {
   v.bubble = makeBubble(); v.bubble.visible = false; v.root.add(v.bubble);
   v.magnet = makeMagnet(); v.magnet.visible = false; v.magnet.position.y = 3.9; v.root.add(v.magnet);
   v.beam = headlights(); v.root.add(v.beam);
+  v.turbo = turbo(); v.body.add(v.turbo);
+  v.under = contactShadow(); v.root.add(v.under);
   return { ch, v, ai: { t: 0, phase: rnd(0, 6.28), freq: rnd(0.25, 0.45), itemT: 0, hogT: 0, skill: 1 } };
 });
 
@@ -110,6 +113,8 @@ function syncKart(k, dt) {
     v.bubble.scale.set(1 + Math.sin(gTime * 7) * 0.03, 1 + Math.sin(gTime * 7 + 2) * 0.03, 1 + Math.sin(gTime * 6 + 4) * 0.03);
   }
   v.beam.visible = dusk && k.y < 0.3;
+  v.under.visible = k.y < 0.3;
+  updateTurbo(v.turbo, k.boost > 0, dt);
   v.magnet.visible = k.magnet > 0;
   if (v.magnet.visible) { v.magnet.rotation.y += dt * 4; v.magnet.position.y = 3.9 + Math.sin(gTime * 5) * 0.15; }
   for (const w of v.wheels) w.rotation.x += (k.speed * dt) / 0.48;
@@ -1166,6 +1171,7 @@ function updateCamera(dt) {
 
 function frameUpdate(dt) {
   gTime += dt;
+  updateGlow(dt);
   for (const b of boxes) { b.m.rotation.y += dt * 1.2; b.m.rotation.x += dt * 0.6; b.m.position.y = 1.3 + Math.sin(gTime * 2 + b.m.position.x) * 0.2; }
   updateScenery(dt, camera.position);
   if (!paused) {

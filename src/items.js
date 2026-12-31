@@ -3,6 +3,7 @@ import { BufferGeometryUtils } from 'three/examples/jsm/utils/BufferGeometryUtil
 import { rnd, col } from './util.js';
 import { scene, canvasTex, std, mesh } from './render.js';
 import { N, P, S } from './track.js';
+import { halo, groundLight } from './glow.js';
 
 /* ================= Items ================= */
 const ICONS = {
@@ -112,6 +113,8 @@ function makeFireball() {
     t.userData.ph = rnd(0, 6);
     g.add(t); tongues.push(t);
   }
+  const light = groundLight(0xff7a2a, 9, 0.5); light.position.y = -0.95;
+  g.add(halo(0xff8a3a, 5.5, 0.6), light);
   g.userData = { inner, outer, tongues };
   scene.add(g);
   return g;

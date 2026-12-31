@@ -19,7 +19,7 @@ const gradient = (w, h, f) => canvasTex(w, h, (g) => {
   g.putImageData(im, 0, 0);
 });
 const poolTex = gradient(128, 128, (u, v) => { const r = Math.min(1, Math.hypot(u - 0.5, v - 0.5) * 2); return Math.pow(1 - r * r, 2); });
-const poolMats = [0.8, 0.4].map((k) => { const m = lighten(poolTex); m.color.setScalar(k); return m; });
+const poolMats = [0.6, 0.35].map((k) => { const m = lighten(poolTex); m.color.setScalar(k); return m; });
 // two headlight beams that widen and fade ahead of the kart
 // (on the dark road multiplying would hardly show, so these are added)
 const beamMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: THREE.AdditiveBlending, opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, map: gradient(128, 256, (u, v) => {
