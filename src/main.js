@@ -188,6 +188,8 @@ function kidAssist(k, steer) {
   const diff = wrapA(Math.atan2(tx - k.x, tz - k.z) - k.h);
   return clamp(-diff * 1.6, -1, 1) * (steer ? 0.25 : 0.7);
 }
+// the throttle holds itself on a touch screen and in kids' mode, so there the rocket start is a tap on fire
+const autoGas = () => isTouch || kid;
 const NOINPUT = { steer: 0, throttle: false, brake: false, drift: false };
 
 /* ================= Kart physics ================= */
@@ -511,7 +513,7 @@ let hogPic = '';
 const fireBtn = $('.tbtn--fire'), fireIcon = $('#fireIcon'), fireCount = $('#fireCount');
 const el = { hogs: $('#hogs'), ammo: $('#ammo'), pos: $('#pos'), lap: $('#lap'), slot: $('#slot'), slotLabel: $('#slotLabel'), cd: $('#cd'), drift: $('#drift'), bolts: [1, 2].map((n) => $('#bolt' + n)) };
 const fmt = (t) => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
-let lastSlot = '', lastHud = {}, lastHogs = -1, lastDrift = 0;
+let lastSlot = '', lastShot = '-', lastHud = {}, lastHogs = -1, lastDrift = 0;
 {
   const pic = hedgehogPicture();
   hogPic = pic ? `<img src="${pic}" alt="">` : ICONS.hedgehog;
@@ -552,13 +554,17 @@ function updateHud() {
     el.slot.innerHTML = slot ? ICONS[slot] : '';
     el.slotLabel.textContent = slot ? ITEM_NAMES[slot] : 'Prázdné';
     if (slot) { el.slot.classList.remove('pop'); void el.slot.offsetWidth; el.slot.classList.add('pop'); showItemPop(slot); }
-    // the fire button shows what it shoots: the item, or else a hedgehog
-    fireIcon.innerHTML = slot ? ICONS[slot] : hogPic;
-    fireBtn.classList.toggle('has-item', !!slot);
-    fireIcon.classList.remove('pop'); void fireIcon.offsetWidth; fireIcon.classList.add('pop');
     lastSlot = slot;
   }
-  fireBtn.classList.toggle('empty', !slot && player.hogs === 0);
+  // the fire button shows what it does: the rocket start before the race, then the item or else a hedgehog
+  const shot = state === 'countdown' ? 'turbo' : slot;
+  if (shot !== lastShot) {
+    fireIcon.innerHTML = shot ? ICONS[shot] : hogPic;
+    fireBtn.classList.toggle('has-item', !!shot);
+    fireIcon.classList.remove('pop'); void fireIcon.offsetWidth; fireIcon.classList.add('pop');
+    lastShot = shot;
+  }
+  fireBtn.classList.toggle('empty', !shot && player.hogs === 0);
   const ch = player.drifting ? player.driftCharge : 0;
   el.drift.classList.toggle('on', player.drifting);
   const fills = [ch / DRIFT_MINI, (ch - DRIFT_MINI) / (DRIFT_BIG - DRIFT_MINI)];
@@ -738,7 +744,7 @@ function startRace() {
   finishCount = 0; raceTime = 0; aiShotT = 0; cdT = 3.6; cdShown = null; launchAt = null; doneT = 0;
   state = 'countdown'; paused = false;
   camH = player.h; camHit = 0;
-  lastHud = {}; lastSlot = '-'; lastHogs = -1; lastDrift = 0;
+  lastHud = {}; lastSlot = lastShot = '-'; firePressed = false; lastHogs = -1; lastDrift = 0;
   el.cd.hidden = true; itemPop.hidden = true; flag.hidden = true;
   show('#menu', false); show('#results', false); show('#pause', false); show('#hud', true); show('#touch', isTouch);
   requestAnimationFrame(setupMini);
@@ -853,8 +859,10 @@ function simulate(dt) {
   if (state === 'countdown') {
     cdT -= dt;
     const pi = playerInput();
-    if (pi.throttle && launchAt === null && cdT < 3) launchAt = cdT;
-    if (!pi.throttle) launchAt = null;
+    if (autoGas()) { if (firePressed) launchAt = cdT; }
+    else if (!pi.throttle) launchAt = null;
+    else if (launchAt === null && cdT < 3) launchAt = cdT;
+    firePressed = false;
     const n = Math.ceil(cdT);
     if (cdT > 0 && n <= 3 && n !== cdShown) { cdShown = n; el.cd.textContent = n; el.cd.hidden = false; el.cd.classList.remove('pop'); void el.cd.offsetWidth; el.cd.classList.add('pop'); sfx.beep(); }
     if (cdT <= 0) {

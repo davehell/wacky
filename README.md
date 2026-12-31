@@ -34,7 +34,9 @@ Pak otevři adresu, kterou Vite vypíše (standardně http://localhost:5188).
 - v cíli pódium pro první tři: každé zvíře slaví po svém, padají konfety a vítěz poháru dostane
   zlatý pohár
 - v posledním kole zamává uprostřed obrazovky šachovnicová vlajka (hra se obejde bez čtení)
-- drift s turbem (modré a oranžové jiskry), raketový start
+- drift s turbem (modré a oranžové jiskry)
+- raketový start: zmáčkni plyn těsně před startem, když svítí číslo 1; na dotykové obrazovce a v dětském režimu,
+  kde jede plyn sám, místo toho ťukni na střelbu
 - ježci na trati jako v původní hře: přejetím je sebereš (až 10) a pak je házíš — kutálí se za soupeřem
   před tebou; každý ježek zrovna něco dělá (sedí na záchodě, čte noviny, spí, hraje na kytaru…)
   a činnosti se střídají
