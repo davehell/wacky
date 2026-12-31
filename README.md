@@ -65,7 +65,10 @@ Pak otevři adresu, kterou Vite vypíše (standardně http://localhost:5188).
 | M                    | zvuk zapnout / vypnout                                      |
 | H                    | hudbu zapnout / vypnout                                     |
 
-Gamepad: RT plyn, LT brzda, RB drift, X nebo Y střelba.
+Gamepad: RT plyn, LT brzda, RB drift, X nebo Y střelba, Start pauza.
+
+V menu, v pauze a ve výsledcích se vybírá šipkami, křížkem nebo páčkou a potvrzuje klávesou Enter,
+mezerníkem nebo tlačítkem A. Jezdec, trať i režim se přepnou hned při pohybu do strany.
 
 **Dětský režim** (volba v menu): plyn jede sám, řízení je pomalé a plynulé a jemně drží motokáru
 na silnici, soupeři jsou pomalejší. Na dotykové obrazovce zůstanou jen tři velká tlačítka:

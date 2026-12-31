@@ -66,6 +66,8 @@ body {
   display: grid; place-items: center; cursor: pointer; box-shadow: 0 3px 0 rgba(20, 33, 61, 0.3);
 }
 .icon-btn:focus-visible, button:focus-visible { outline: 3px solid var(--cherry); outline-offset: 2px; }
+/* chosen by the keyboard or the gamepad: easy to see from the sofa */
+.is-nav button:focus { outline: 4px solid var(--cherry); outline-offset: 3px; }
 .icon-btn svg { width: 20px; height: 20px; }
 .menu-btns { position: absolute; top: 18px; right: 18px; display: flex; gap: 8px; }
 .menu-btns .icon-btn { background: #fff; }

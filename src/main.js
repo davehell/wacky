@@ -9,6 +9,7 @@ import { parts, emit, updateParticles, burst } from './particles.js';
 import { showPodium, hidePodium, podiumOn, updatePodium, podiumCamera } from './podium.js';
 import { playSong, stopSong, toggleMusic } from './music.js';
 import { initAudio, sfx, setEngine, setGearBase, updateOpponents, silenceEngine, toggleMute } from './audio.js';
+import { menuMove, menuOk, padPresses } from './menunav.js';
 
 /* ================= Game state ================= */
 // Opponents carry only a few hedgehogs and take turns at the player, so a leader is never pelted non-stop
@@ -118,7 +119,22 @@ let firePressed = false, padFirePrev = false;
 const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
 if (isTouch) document.body.classList.add('is-touch');
 
+// the menu, the pause and the results are walked over with the same keys the kart is driven with
+const MOVES = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
+const inPanel = () => paused || state === 'menu' || state === 'results';
+// whoever is still firing in the finish must not skip the podium
+const confirmPanel = () => { if (state !== 'results' || gTime - resultsAt > 1.2) menuOk(); };
+
 addEventListener('keydown', (e) => {
+  if (inPanel() && !e.altKey && !e.metaKey && !e.ctrlKey) {
+    const ok = e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space';
+    if (ok || MOVES[e.code]) {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (ok) confirmPanel(); else menuMove(MOVES[e.code]);
+      return;
+    }
+  }
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code);
@@ -126,7 +142,6 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
   if (e.code === 'KeyM') toggleMute();
   if (e.code === 'KeyH') toggleMusic();
-  if (e.code === 'Enter' && state === 'menu') start();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
@@ -150,6 +165,18 @@ function readPad() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   for (const p of pads) if (p && p.connected) return p;
   return null;
+}
+// the gamepad outside of driving: start pauses, in the panels the D-pad or the stick moves and A confirms
+function padMenu() {
+  for (const p of padPresses(readPad())) {
+    if (!inPanel()) { if (p === 'start') togglePause(); continue; }
+    if (p === 'back' || (p === 'start' && paused)) { if (paused) togglePause(); }
+    else if (p === 'start') { if (state === 'menu') start(); else confirmPanel(); }
+    else if (p === 'ok') confirmPanel();
+    else menuMove(p);
+    // a button may have closed the panel, the rest belongs to the race
+    if (!inPanel()) break;
+  }
 }
 function playerInput() {
   const has = (...c) => c.some((x) => keys.has(x));
@@ -767,6 +794,7 @@ function toMenu() {
   playSong('menu');
   show('#hud', false); show('#results', false); show('#pause', false); show('#touch', false); show('#menu', true);
   placeGrid(); showBest(); silenceEngine();
+  $('#startBtn').focus();
 }
 function togglePause() {
   if (state !== 'race' && state !== 'countdown') return;
@@ -791,8 +819,9 @@ $('#musicBtn').addEventListener('click', () => { initAudio(); toggleMusic(); if 
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (state === 'menu') { initAudio(); playSong('menu'); } }, { once: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !paused && (state === 'race' || state === 'countdown')) togglePause(); });
 
+let resultsAt = 0;
 function showResults() {
-  state = 'results';
+  state = 'results'; resultsAt = gTime;
   silenceEngine();
   show('#hud', false); show('#touch', false);
   const rows = karts.map((k) => ({ k, t: k.finished ? k.finishTime : raceTime + ((LAPS * N - k.prog) * SEG) / (CC[cls()].base * 0.85), est: !k.finished }));
@@ -1148,6 +1177,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  padMenu();
   if (paused) return;
   frameUpdate(dt);
   renderer.render(scene, camera);

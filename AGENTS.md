@@ -31,6 +31,7 @@ The audience is children: characters must be cute and recognisable at a glance, 
 | `src/particles.js`  | pooled additive particles                                                          |
 | `src/audio.js`      | Web Audio: synthesised engine, opponents' engines with doppler, wind, skid, sfx    |
 | `src/music.js`      | background music composed on the fly: songs, instruments, scheduler                |
+| `src/menunav.js`    | walking over the menu, pause and results by keyboard and gamepad                   |
 | `src/main.js`       | game state, input, kart physics, AI, HUD, menu, main loop                          |
 | `public/`           | PWA files copied as they are: `manifest.webmanifest`, service worker `sw.js`, icons |
 | `tools/`            | dev-only pages, not part of the build: `icon.html` renders the app icon            |
