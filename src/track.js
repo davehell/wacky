@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { col, rnd } from './util.js';
-import { scene, canvasTex, std, mesh, setSkyTheme } from './render.js';
+import { scene, canvasTex, std, mesh, setSkyTheme, updateSky } from './render.js';
+import { groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMaterial, dirtMaterial, strawMaterial, plantTrees, mountains, standingGrass, updateNature } from './nature.js';
 
 /* ================= Tracks ================= */
 const N = 900, W = 15, LIM = W + 13, LAPS = 3;
@@ -25,7 +26,9 @@ const TRACKS = [
     ramps: [{ i: 772, half: 7 }],
     zones: [],
     theme: {
-      sky: [0x3b8fe8, 0x9fd6fb, 0xcdeafc], fog: [320, 1500], hemi: [0xcfe8ff, 0x5d7f3c, 0.75], sun: [0xfff0d4, 1.55],
+      // realistic countryside (nature.js), `bounce` is the colour of the light coming back up from the meadow
+      nature: 'rich', bounce: 0x4f6b32,
+      sky: [0x2f78cf, 0x7db8ec, 0xc9dfee], fog: [180, 2100], hemi: [0xe4f0ff, 0x5d7f3c, 0.4], sun: [0xfff0d8, 1.7],
       ground: ['#5cb84a', ['#4fa83f', '#68c455', '#57b146', '#73cc5e', '#4a9f3b']], verge: 0xdcc792,
       hills: [0x6e9f7f, 0x7fae8a, 0x5f8f74], scenery: 'meadow', swatch: ['#5cb84a', '#9fd6fb'],
     },
@@ -225,7 +228,7 @@ function trackFrame(i, lat = 0) {
 const nearCut = (x, z, r) => { const c = cutAt(x, z); return c && c.d < r; };
 
 // Tyre-wall fence where it does not cross another part of the circuit, with a gap for the shortcut
-function fence(side) {
+function fence(side, mat) {
   const pos = [], uv = [], idx = [];
   let d = 0, lastOk = false, count = 0, px = 0, pz = 0;
   const off = side * (LIM + 0.8);
@@ -247,14 +250,14 @@ function fence(side) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, fenceMat);
+  const m = new THREE.Mesh(g, mat);
   m.castShadow = true; m.receiveShadow = true;
   add(m);
 }
 
 function buildShortcut() {
   // leaves and rejoins the road in the direction of travel, so there is no sharp turn at either end
-  const { a, b } = track.cut, A = P[a], B = P[b], L = A.distanceTo(B) * 0.25;
+  const rich = track.theme.nature === 'rich', { a, b } = track.cut, A = P[a], B = P[b], L = A.distanceTo(B) * 0.25;
   const curve = new THREE.CubicBezierCurve3(A, A.clone().addScaledVector(T[a], L), B.clone().addScaledVector(T[b], -L), B);
   const len = curve.getLength(), n = Math.max(8, Math.round(len / 3));
   cutPts.push(...curve.getSpacedPoints(n));
@@ -265,9 +268,9 @@ function buildShortcut() {
   // above the ground but under the verge and the road, so where they overlap at the ends the road stays on
   // top. Only the height decides: a polygon offset made the ground win at a flat view, and the dirt then
   // popped up in pieces while driving along it
-  ribbonFrom(cutPts, sides, -CUT_W, CUT_W, 0.012, 14, dirtMat, false);
+  ribbonFrom(cutPts, sides, -CUT_W, CUT_W, 0.012, 14, rich ? dirtMaterial() : dirtMat, false);
   // hay bales along both edges, off the road
-  const bale = new THREE.CylinderGeometry(0.8, 0.8, 1.6, 12).rotateZ(Math.PI / 2), baleM = std(0xe6c35c, { roughness: 0.95 });
+  const bale = new THREE.CylinderGeometry(0.8, 0.8, 1.6, rich ? 24 : 12).rotateZ(Math.PI / 2), baleM = rich ? strawMaterial() : std(0xe6c35c, { roughness: 0.95 });
   for (let k = 0; k <= n; k += 2) {
     const p = cutPts[k], s = sides[k];
     for (const sd of [-1, 1]) {
@@ -333,6 +336,22 @@ function addRamp(x, z, fx, fz, half) {
   add(m);
 }
 
+// Standing grass everywhere but on the road with its verges, on the shortcut and under the grandstand
+function plantGrass(bb) {
+  const S = 1024, x0 = bb.minX - 60, z0 = bb.minZ - 60, w = bb.maxX - bb.minX + 120, h = bb.maxZ - bb.minZ + 120;
+  const mask = canvasTex(S, S, (g) => {
+    g.fillStyle = '#fff'; g.fillRect(0, 0, S, S);
+    g.scale(S / w, S / h); g.translate(-x0, -z0);
+    g.lineJoin = 'round';
+    const line = (pts, width, closed) => { g.beginPath(); for (const p of pts) g.lineTo(p.x, p.z); if (closed) g.closePath(); g.lineWidth = width; g.stroke(); };
+    line(P, (W + 5.4) * 2, true);
+    if (cutPts.length) line(cutPts, (CUT_W + 0.6) * 2, false);
+    if (standPos) { g.beginPath(); g.arc(standPos.x, standPos.z, 19, 0, 7); g.fillStyle = '#000'; g.fill(); }
+  });
+  mask.flipY = false; mask.generateMipmaps = false; mask.minFilter = THREE.LinearFilter;
+  standingGrass(mask, new THREE.Vector4(x0, z0, w, h), add);
+}
+
 function buildScenery(th) {
   const bb = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
   for (const p of P) { bb.minX = Math.min(bb.minX, p.x); bb.maxX = Math.max(bb.maxX, p.x); bb.minZ = Math.min(bb.minZ, p.z); bb.maxZ = Math.max(bb.maxZ, p.z); }
@@ -342,6 +361,13 @@ function buildScenery(th) {
   while (spots.length < 520 && guard++ < 20000) {
     const x = rnd(bb.minX - 160, bb.maxX + 160), z = rnd(bb.minZ - 160, bb.maxZ + 160);
     if (free(x, z, 5)) spots.push([x, z, rnd(0.75, 1.5), Math.random()]);
+  }
+  if (th.nature === 'rich') {
+    plantTrees(spots, add);
+    const cx = (bb.minX + bb.maxX) / 2, cz = (bb.minZ + bb.maxZ) / 2;
+    mountains(cx, cz, Math.hypot(bb.maxX - cx, bb.maxZ - cz) + 175, add);
+    plantGrass(bb);
+    return;
   }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v3 = new THREE.Vector3();
   const place = (list, geoMats, colours) => {
@@ -434,24 +460,29 @@ function buildScenery(th) {
 
 let standPos = null;
 function buildTrack(tr) {
-  const th = tr.theme;
-  const grassTex = canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = th.ground[0]; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 9000; i++) { g.fillStyle = th.ground[1][i % 5]; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 2 + Math.random() * 4); }
-  }, true);
-  grassTex.repeat.set(160, 160);
-  // pushed back in depth, so everything lying flat on it wins at any distance and angle
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
+  const th = tr.theme, rich = th.nature === 'rich';
+  const plainGround = () => {
+    const grassTex = canvasTex(512, 512, (g, w, h) => {
+      g.fillStyle = th.ground[0]; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 9000; i++) { g.fillStyle = th.ground[1][i % 5]; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 2 + Math.random() * 4); }
+    }, true);
+    grassTex.repeat.set(160, 160);
+    // pushed back in depth, so everything lying flat on it wins at any distance and angle
+    return new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
+  };
+  // in a grid: one huge square is too imprecise in depth and would show through the road under the camera
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200, 40, 40), rich ? groundMaterial() : plainGround());
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   add(ground);
 
-  ribbon(-W, W, 0.03, 26, roadMat);
-  ribbon(W, W + 1.6, 0.06, 3.2, curbMat);
-  ribbon(-W - 1.6, -W, 0.06, 3.2, curbMat);
-  const vergeMat = new THREE.MeshStandardMaterial({ color: col(th.verge), roughness: 1, side: THREE.DoubleSide });
-  ribbon(W + 1.6, W + 5, 0.02, 10, vergeMat);
-  ribbon(-W - 5, -W - 1.6, 0.02, 10, vergeMat);
+  const curbM = rich ? curbMaterial() : curbMat, fenceM = rich ? fenceMaterial() : fenceMat;
+  ribbon(-W, W, 0.03, 26, rich ? roadMaterial() : roadMat);
+  ribbon(W, W + 1.6, 0.06, 3.2, curbM);
+  ribbon(-W - 1.6, -W, 0.06, 3.2, curbM);
+  const vergeMat = rich ? vergeMaterial() : new THREE.MeshStandardMaterial({ color: col(th.verge), roughness: 1, side: THREE.DoubleSide });
+  ribbon(W + 1.6, W + 5, 0.02, 3.4, vergeMat);
+  ribbon(-W - 5, -W - 1.6, 0.02, 3.4, vergeMat);
   for (const zn of tr.zones) {
     const m = patch(zn.a, zn.b, zn.lat[0], zn.lat[1], 0.04, zn.s === 'ice' ? 18 : 9, zn.s === 'ice' ? iceMat : sandPatchMat);
     m.renderOrder = 1;
@@ -461,7 +492,7 @@ function buildTrack(tr) {
     const i = r.i;
     addRamp(P[i].x - T[i].x * 3.5, P[i].z - T[i].z * 3.5, T[i].x, T[i].z, r.half);
   }
-  fence(1); fence(-1);
+  fence(1, fenceM); fence(-1, fenceM);
 
   // start line and gantry
   {
@@ -546,6 +577,8 @@ const clouds = [];
   }
 }
 function updateScenery(dt, cam) {
+  updateSky(dt);
+  if (track.theme.nature === 'rich') { updateNature(dt, cam); return; }
   for (const c of clouds) { c.position.x += dt * 3; if (c.position.x > 900) c.position.x = -700; }
   if (!snow.visible) return;
   snow.position.set(cam.x, 0, cam.z);
@@ -585,6 +618,8 @@ function loadTrack(n) {
   }
   b.root.visible = true;
   snow.visible = track.theme.scenery === 'snow';
+  // the painted sky has its own clouds
+  for (const c of clouds) c.visible = track.theme.nature !== 'rich';
   setSkyTheme(track.theme);
   return track;
 }

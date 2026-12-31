@@ -1,7 +1,22 @@
 import * as THREE from 'three';
 import { $, col } from './util.js';
+import { skyMaterial, paintSky, skyLight } from './sky.js';
 
 /* ================= Renderer & scene ================= */
+// A tone curve for circuits with rich light: everything up to a bright white shirt keeps its exact colour,
+// only the brightest highlights roll off softly instead of burning out (Khronos PBR Neutral).
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `
+vec3 CustomToneMapping( vec3 color ) {
+  color *= toneMappingExposure;
+  float x = min(color.r, min(color.g, color.b));
+  color -= x < 0.08 ? x - 6.25 * x * x : 0.04;
+  float peak = max(color.r, max(color.g, color.b));
+  if (peak < 0.76) return color;
+  float d = 0.24, np = 1.0 - d * d / (peak + d - 0.76);
+  color *= np / peak;
+  return mix(color, vec3(np), 1.0 - 1.0 / (0.05 * (peak - np) + 1.0));
+}`);
+
 const stage = $('#stage');
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 // 1.5 rather than the screen's full 2: barely softer, with far fewer pixels for the tablet's battery to pay for
@@ -38,15 +53,36 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
 
+// the direction towards the sun, the same as main.js keeps it relative to the player
+const SUN_DIR = new THREE.Vector3(70, 140, 50).normalize();
+const plainSky = sky.material, richSkies = new Map();
 // Sky, fog and light of a circuit's theme
 function setSkyTheme(th) {
-  const u = sky.material.uniforms;
-  u.top.value.set(th.sky[0]); u.mid.value.set(th.sky[1]); u.bot.value.set(th.sky[2]);
-  scene.fog.color.copy(col(th.sky[2]));
+  const rich = th.nature === 'rich';
+  if (rich) {
+    if (!richSkies.has(th)) { const tex = paintSky(renderer, th, SUN_DIR); richSkies.set(th, { mat: skyMaterial(tex), env: skyLight(renderer, tex, th.bounce) }); }
+    sky.material = richSkies.get(th).mat;
+  } else {
+    const u = plainSky.uniforms;
+    u.top.value.set(th.sky[0]); u.mid.value.set(th.sky[1]); u.bot.value.set(th.sky[2]);
+    sky.material = plainSky;
+  }
+  scene.environment = rich ? richSkies.get(th).env : null;
+  const tone = rich ? THREE.CustomToneMapping : THREE.NoToneMapping;
+  if (renderer.toneMapping !== tone) {
+    renderer.toneMapping = tone;
+    // the tone curve is compiled into the shaders
+    scene.traverse((o) => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; });
+  }
+  // the fog is mixed in after the conversion to screen colours, so for a true match with the horizon it
+  // must not be converted
+  scene.fog.color.copy(rich ? new THREE.Color(th.sky[2]) : col(th.sky[2]));
   [scene.fog.near, scene.fog.far] = th.fog;
   hemi.color.copy(col(th.hemi[0])); hemi.groundColor.copy(col(th.hemi[1])); hemi.intensity = th.hemi[2];
   sun.color.copy(col(th.sun[0])); sun.intensity = th.sun[1];
 }
+// the clouds drift slowly round the sky
+function updateSky(dt) { if (sky.material.uniforms.shift) sky.material.uniforms.shift.value += dt * 0.0004; }
 
 const fontTextures = [];
 function canvasTex(w, h, draw, repeat, usesFont) {
@@ -66,10 +102,32 @@ if (document.fonts && document.fonts.load) {
   }).catch(() => {});
 }
 
+// A repeating texture of plain numbers, not colours: f(x, y) with x, y 0…1 returns three bytes
+function dataTex(w, h, f) {
+  const d = new Uint8Array(w * h * 4);
+  for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k += 4) { const c = f(x / w, y / h); d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255; }
+  const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+  t.anisotropy = MAX_ANISO; t.needsUpdate = true;
+  return t;
+}
+// The relief of a surface from its heights h (S × S numbers 0…1). The rows run down, as in a canvas.
+function normalTex(S, h, strength) {
+  const at = (x, y) => h[((y + S) % S) * S + ((x + S) % S)];
+  return dataTex(S, S, (u, v) => {
+    const x = Math.round(u * S), y = S - 1 - Math.round(v * S);
+    const dx = (at(x - 1, y) - at(x + 1, y)) * strength, dy = (at(x, y + 1) - at(x, y - 1)) * strength, l = 1 / Math.hypot(dx, dy, 1);
+    return [(dx * l * 0.5 + 0.5) * 255, (dy * l * 0.5 + 0.5) * 255, (l * 0.5 + 0.5) * 255];
+  });
+}
+
+// envMapIntensity: how much of the painted sky they mirror on circuits with rich light; kept low, so the
+// animals and karts have the same clear colours everywhere
 const matCache = new Map();
 function std(hex, opts) {
   const key = hex + JSON.stringify(opts || {});
-  if (!matCache.has(key)) matCache.set(key, new THREE.MeshStandardMaterial(Object.assign({ color: col(hex), roughness: 0.55 }, opts)));
+  if (!matCache.has(key)) matCache.set(key, new THREE.MeshStandardMaterial(Object.assign({ color: col(hex), roughness: 0.55, envMapIntensity: 0.45 }, opts)));
   return matCache.get(key);
 }
 function mesh(geo, mat) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; return m; }
@@ -102,4 +160,4 @@ function snapshots(objects, frame, size = 192) {
   }
 }
 
-export { stage, renderer, MAX_ANISO, scene, camera, sky, sun, canvasTex, std, mesh, snapshots, setSkyTheme };
+export { stage, renderer, MAX_ANISO, scene, camera, sky, sun, canvasTex, dataTex, normalTex, std, mesh, snapshots, setSkyTheme, updateSky };
