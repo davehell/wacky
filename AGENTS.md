@@ -21,8 +21,9 @@ The audience is children: characters must be cute and recognisable at a glance, 
 | `src/util.js`       | small helpers (`clamp`, `col`, `store`…)                                           |
 | `src/render.js`     | renderer, scene, camera, sky, sun, `canvasTex`, material cache `std`, `mesh`       |
 | `src/track.js`      | the circuits (spline, road, curbs, fences, surfaces), scenery, track queries       |
-| `src/nature.js`     | realistic countryside for circuits with `nature: 'rich'` in their theme: ground and road materials, trees, mountains, standing grass |
-| `src/sky.js`        | the painted sky with clouds for those circuits, and the light it gives             |
+| `src/surfaces.js`   | ground, road, verge, curb, fence, shortcut, ice and sand materials for each kind of nature, noise |
+| `src/nature.js`     | trees, cacti, rocks, the mountains on the horizon and the standing grass           |
+| `src/sky.js`        | the painted sky with clouds and the light it gives                                 |
 | `src/characters.js` | the six animal drivers, their karts and menu portraits                             |
 | `src/items.js`      | item boxes, hedgehog projectile, fireball, ice-cream hazard, HUD icons             |
 | `src/hedgehogs.js`  | hedgehogs sitting on the road as ammo pickups, their activities and props         |

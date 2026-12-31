@@ -3,18 +3,16 @@ import { $, col } from './util.js';
 import { skyMaterial, paintSky, skyLight } from './sky.js';
 
 /* ================= Renderer & scene ================= */
-// A tone curve for circuits with rich light: everything up to a bright white shirt keeps its exact colour,
-// only the brightest highlights roll off softly instead of burning out (Khronos PBR Neutral).
+// The tone curve: everything up to a bright white shirt keeps its exact colour, only the brightest highlights
+// roll off softly instead of burning out. Each colour channel mostly on its own, so a sunlit orange kart
+// stays orange; the rest as in Khronos PBR Neutral, which keeps the shades of strongly lit snow and sand.
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `
 vec3 CustomToneMapping( vec3 color ) {
   color *= toneMappingExposure;
-  float x = min(color.r, min(color.g, color.b));
-  color -= x < 0.08 ? x - 6.25 * x * x : 0.04;
   float peak = max(color.r, max(color.g, color.b));
   if (peak < 0.76) return color;
-  float d = 0.24, np = 1.0 - d * d / (peak + d - 0.76);
-  color *= np / peak;
-  return mix(color, vec3(np), 1.0 - 1.0 / (0.05 * (peak - np) + 1.0));
+  vec3 each = mix(color, 1.0 - 0.0576 / (max(color, 0.76) - 0.52), step(0.76, color));
+  return mix(color * (1.0 - 0.0576 / (peak - 0.52)) / peak, each, 0.7);
 }`);
 
 const stage = $('#stage');
@@ -22,30 +20,23 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'hi
 // 1.5 rather than the screen's full 2: barely softer, with far fewer pixels for the tablet's battery to pay for
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.CustomToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stage.appendChild(renderer.domElement);
 const MAX_ANISO = renderer.capabilities.getMaxAnisotropy();
 
 const scene = new THREE.Scene();
-const HORIZON = 0xcdeafc;
-scene.fog = new THREE.Fog(col(HORIZON), 320, 1500);
+scene.fog = new THREE.Fog(0xffffff, 200, 2000);
 const camera = new THREE.PerspectiveCamera(66, 1, 0.5, 2600);
 
-const sky = new THREE.Mesh(
-  new THREE.SphereGeometry(2200, 32, 16),
-  new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x3b8fe8) }, mid: { value: new THREE.Color(0x9fd6fb) }, bot: { value: new THREE.Color(HORIZON) } },
-    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 bot; varying vec3 vP; void main(){ float h = normalize(vP).y; vec3 c = mix(mid, top, pow(clamp(h*2.0,0.0,1.0),0.7)); c = mix(bot, c, smoothstep(-0.01,0.08,h)); gl_FragColor = vec4(c,1.0); }',
-  })
-);
+// the sky and the lights get their colours from the circuit's theme below
+const sky = new THREE.Mesh(new THREE.SphereGeometry(2200, 32, 16), new THREE.MeshBasicMaterial());
 scene.add(sky);
 
-const hemi = new THREE.HemisphereLight(col(0xcfe8ff), col(0x5d7f3c), 0.75);
+const hemi = new THREE.HemisphereLight();
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(col(0xfff0d4), 1.55);
+const sun = new THREE.DirectionalLight();
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 320 });
@@ -55,34 +46,21 @@ scene.add(sun, sun.target);
 
 // the direction towards the sun, the same as main.js keeps it relative to the player
 const SUN_DIR = new THREE.Vector3(70, 140, 50).normalize();
-const plainSky = sky.material, richSkies = new Map();
-// Sky, fog and light of a circuit's theme
+const skies = new Map();
+// Sky, fog and light of a circuit's theme; the sky is painted once and then kept
 function setSkyTheme(th) {
-  const rich = th.nature === 'rich';
-  if (rich) {
-    if (!richSkies.has(th)) { const tex = paintSky(renderer, th, SUN_DIR); richSkies.set(th, { mat: skyMaterial(tex), env: skyLight(renderer, tex, th.bounce) }); }
-    sky.material = richSkies.get(th).mat;
-  } else {
-    const u = plainSky.uniforms;
-    u.top.value.set(th.sky[0]); u.mid.value.set(th.sky[1]); u.bot.value.set(th.sky[2]);
-    sky.material = plainSky;
-  }
-  scene.environment = rich ? richSkies.get(th).env : null;
-  const tone = rich ? THREE.CustomToneMapping : THREE.NoToneMapping;
-  if (renderer.toneMapping !== tone) {
-    renderer.toneMapping = tone;
-    // the tone curve is compiled into the shaders
-    scene.traverse((o) => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; });
-  }
-  // the fog is mixed in after the conversion to screen colours, so for a true match with the horizon it
-  // must not be converted
-  scene.fog.color.copy(rich ? new THREE.Color(th.sky[2]) : col(th.sky[2]));
+  if (!skies.has(th)) { const tex = paintSky(renderer, th, SUN_DIR); skies.set(th, { mat: skyMaterial(tex), env: skyLight(renderer, tex, th.bounce) }); }
+  sky.material = skies.get(th).mat;
+  scene.environment = skies.get(th).env;
+  // the fog is mixed in after the conversion to screen colours, so for a true match with the horizon its
+  // colour is left unconverted
+  scene.fog.color.set(th.sky[2]);
   [scene.fog.near, scene.fog.far] = th.fog;
   hemi.color.copy(col(th.hemi[0])); hemi.groundColor.copy(col(th.hemi[1])); hemi.intensity = th.hemi[2];
   sun.color.copy(col(th.sun[0])); sun.intensity = th.sun[1];
 }
 // the clouds drift slowly round the sky
-function updateSky(dt) { if (sky.material.uniforms.shift) sky.material.uniforms.shift.value += dt * 0.0004; }
+function updateSky(dt) { sky.material.uniforms.shift.value += dt * 0.0004; }
 
 const fontTextures = [];
 function canvasTex(w, h, draw, repeat, usesFont) {
@@ -122,8 +100,7 @@ function normalTex(S, h, strength) {
   });
 }
 
-// envMapIntensity: how much of the painted sky they mirror on circuits with rich light; kept low, so the
-// animals and karts have the same clear colours everywhere
+// envMapIntensity: how much of the sky they mirror; kept low, so the animals and karts keep clear colours
 const matCache = new Map();
 function std(hex, opts) {
   const key = hex + JSON.stringify(opts || {});

@@ -22,9 +22,9 @@ function paintSky(renderer, th, sunDir) {
   const c = (h) => new THREE.Color(h);
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false, fog: false,
-    uniforms: { top: { value: c(th.sky[0]) }, mid: { value: c(th.sky[1]) }, bot: { value: c(th.sky[2]) }, sun: { value: sunDir } },
+    uniforms: { top: { value: c(th.sky[0]) }, mid: { value: c(th.sky[1]) }, bot: { value: c(th.sky[2]) }, sun: { value: sunDir }, amount: { value: th.clouds } },
     vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: `precision highp float; uniform vec3 top; uniform vec3 mid; uniform vec3 bot; uniform vec3 sun; varying vec2 vU;
+    fragmentShader: `precision highp float; uniform vec3 top; uniform vec3 mid; uniform vec3 bot; uniform vec3 sun; uniform float amount; varying vec2 vU;
       float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
@@ -32,7 +32,7 @@ function paintSky(renderer, th, sunDir) {
       float fbm(vec3 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 6; i++) { s += a * n3(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
       // clouds lie on a flat layer overhead, so they get smaller and closer together towards the horizon
       float cover(vec3 d){ vec3 p = vec3(d.x, 0.0, d.z) / (d.y + 0.16) * 1.15; float big = n3(p * 0.7 + 3.0);
-        return smoothstep(0.45, 0.7, fbm(p * 1.5 + 11.0) + (big - 0.5) * 0.35); }
+        return smoothstep(0.45, 0.7, amount + fbm(p * 1.5 + 11.0) + (big - 0.5) * 0.35); }
       void main(){
         float a = vU.x * 6.2831853, y = vU.y, r = sqrt(max(0.0, 1.0 - y * y));
         vec3 d = vec3(cos(a) * r, y, sin(a) * r);

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { col, rnd } from './util.js';
 import { scene, canvasTex, std, mesh, setSkyTheme, updateSky } from './render.js';
-import { groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMaterial, dirtMaterial, strawMaterial, plantTrees, mountains, standingGrass, updateNature } from './nature.js';
+import { groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMaterial, dirtMaterial, strawMaterial, iceMaterial, driftMaterial } from './surfaces.js';
+import { plantAll, mountains, standingGrass, updateNature } from './nature.js';
 
 /* ================= Tracks ================= */
 const N = 900, W = 15, LIM = W + 13, LAPS = 3;
@@ -18,6 +19,8 @@ const SURF = {
 };
 
 // ctrl: the circuit's control points; cut: a dirt shortcut from road index a to b; ramps: jumps on the road (index and the half width they cover); zones: ice or sand patches
+// theme: sky from the top down to the horizon, the light, `bounce` the colour of the light coming back up from the
+// ground, `clouds` more or fewer of them, `scenery` the kind of nature (nature.js, surfaces.js)
 const TRACKS = [
   {
     id: 'sunny', name: 'Slunečný okruh', in: 'na Slunečném okruhu',
@@ -26,11 +29,8 @@ const TRACKS = [
     ramps: [{ i: 772, half: 7 }],
     zones: [],
     theme: {
-      // realistic countryside (nature.js), `bounce` is the colour of the light coming back up from the meadow
-      nature: 'rich', bounce: 0x4f6b32,
       sky: [0x2f78cf, 0x7db8ec, 0xc9dfee], fog: [180, 2100], hemi: [0xe4f0ff, 0x5d7f3c, 0.4], sun: [0xfff0d8, 1.7],
-      ground: ['#5cb84a', ['#4fa83f', '#68c455', '#57b146', '#73cc5e', '#4a9f3b']], verge: 0xdcc792,
-      hills: [0x6e9f7f, 0x7fae8a, 0x5f8f74], scenery: 'meadow', swatch: ['#5cb84a', '#9fd6fb'],
+      bounce: 0x4f6b32, clouds: 0, scenery: 'meadow', swatch: ['#5cb84a', '#9fd6fb'],
     },
   },
   {
@@ -40,9 +40,8 @@ const TRACKS = [
     ramps: [{ i: 600, half: 7 }],
     zones: [{ a: 175, b: 235, lat: [-W, W], s: 'ice' }, { a: 505, b: 560, lat: [-W, W], s: 'ice' }, { a: 30, b: 60, lat: [0, W], s: 'ice' }],
     theme: {
-      sky: [0x6f9fd8, 0xc9e1f5, 0xe8f2fa], fog: [260, 1300], hemi: [0xe6f1ff, 0x9aa9bf, 0.85], sun: [0xfff6ea, 1.35],
-      ground: ['#eef4fa', ['#e3ecf5', '#f7fbff', '#dbe6f1', '#ffffff', '#e9f0f7']], verge: 0xf4f8fc,
-      hills: [0xdce7f2, 0xc9d8e8, 0xeef4fa], scenery: 'snow', swatch: ['#eef4fa', '#6f9fd8'],
+      sky: [0x3f7cc4, 0x9cc4e8, 0xdce8f2], fog: [160, 1900], hemi: [0xe6f1ff, 0x9aa9bf, 0.3], sun: [0xfff0dc, 1.2],
+      bounce: 0x8c9db5, clouds: 0.04, scenery: 'snow', swatch: ['#eef4fa', '#6f9fd8'],
     },
   },
   {
@@ -52,9 +51,8 @@ const TRACKS = [
     ramps: [{ i: 478, half: 7 }],
     zones: [{ a: 200, b: 226, lat: [1, W], s: 'sand' }, { a: 555, b: 585, lat: [-W, -1], s: 'sand' }, { a: 700, b: 728, lat: [1, W], s: 'sand' }, { a: 90, b: 112, lat: [-W, -2], s: 'sand' }],
     theme: {
-      sky: [0x4a8fd6, 0xa8d4f0, 0xf6e3c4], fog: [340, 1500], hemi: [0xfff1d9, 0xb07a45, 0.8], sun: [0xffe9c4, 1.65],
-      ground: ['#e6c48a', ['#dcb87c', '#efcf95', '#d9b276', '#f2d6a2', '#e0bb80']], verge: 0xd49a5c,
-      hills: [0xc8693a, 0xd9814a, 0xb85a33], scenery: 'desert', swatch: ['#e6c48a', '#c8693a'],
+      sky: [0x2c6fc0, 0x82b8e2, 0xeadbc3], fog: [260, 2400], hemi: [0xfff1d9, 0xb07a45, 0.35], sun: [0xffe8c8, 1.7],
+      bounce: 0x8f6238, clouds: -0.09, scenery: 'desert', swatch: ['#e6c48a', '#c8693a'],
     },
   },
 ];
@@ -145,38 +143,6 @@ function patch(a, b, inner, outer, y, vScale, mat) {
   return ribbonFrom(pts, sides, inner, outer, y, vScale, mat, false);
 }
 
-const roadTex = canvasTex(256, 256, (g, w, h) => {
-  g.fillStyle = '#4b505e'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 7000; i++) { const v = 60 + Math.random() * 60; g.fillStyle = `rgba(${v},${v + 4},${v + 14},0.5)`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-  g.fillStyle = '#f4f4ef'; g.fillRect(6, 0, 5, h); g.fillRect(w - 11, 0, 5, h);
-  g.fillStyle = 'rgba(244,244,239,0.85)'; g.fillRect(w / 2 - 3, 0, 6, h / 2);
-}, true);
-const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.85, side: THREE.DoubleSide });
-const curbTex = canvasTex(8, 64, (g, w, h) => { g.fillStyle = '#e63946'; g.fillRect(0, 0, w, h / 2); g.fillStyle = '#f7f7f2'; g.fillRect(0, h / 2, w, h / 2); }, true);
-curbTex.magFilter = THREE.NearestFilter;
-const curbMat = new THREE.MeshStandardMaterial({ map: curbTex, roughness: 0.6, side: THREE.DoubleSide });
-const fenceTex = canvasTex(64, 16, (g, w, h) => { g.fillStyle = '#ef476f'; g.fillRect(0, 0, w / 2, h); g.fillStyle = '#ffffff'; g.fillRect(w / 2, 0, w / 2, h); }, true);
-fenceTex.magFilter = THREE.NearestFilter;
-const fenceMat = new THREE.MeshStandardMaterial({ map: fenceTex, roughness: 0.7, side: THREE.DoubleSide });
-const iceTex = canvasTex(128, 128, (g, w, h) => {
-  g.fillStyle = '#bfe6fb'; g.fillRect(0, 0, w, h);
-  g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 2;
-  for (let i = 0; i < 18; i++) { g.beginPath(); const x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); g.lineTo(x + rnd(-30, 30), y + rnd(-30, 30)); g.stroke(); }
-  for (let i = 0; i < 60; i++) { g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-}, true);
-const iceMat = new THREE.MeshStandardMaterial({ map: iceTex, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.88, side: THREE.DoubleSide });
-const sandTex = canvasTex(128, 128, (g, w, h) => {
-  g.fillStyle = '#dcb06c'; g.fillRect(0, 0, w, h);
-  g.strokeStyle = 'rgba(190,140,80,0.6)'; g.lineWidth = 3;
-  for (let y = 8; y < h; y += 16) { g.beginPath(); for (let x = 0; x <= w; x += 8) g.lineTo(x, y + Math.sin(x / 10) * 4); g.stroke(); }
-}, true);
-const sandPatchMat = new THREE.MeshStandardMaterial({ map: sandTex, roughness: 1, transparent: true, opacity: 0.95, side: THREE.DoubleSide });
-const dirtTex = canvasTex(128, 128, (g, w, h) => {
-  g.fillStyle = '#a0764a'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 900; i++) { const v = Math.random(); g.fillStyle = v < 0.5 ? 'rgba(120,84,50,0.6)' : 'rgba(190,150,105,0.6)'; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
-  g.fillStyle = 'rgba(95,64,38,0.55)'; g.fillRect(w * 0.26, 0, 12, h); g.fillRect(w * 0.66, 0, 12, h);
-}, true);
-const dirtMat = new THREE.MeshStandardMaterial({ map: dirtTex, roughness: 1, side: THREE.DoubleSide });
 const checkTex = canvasTex(160, 32, (g) => { for (let x = 0; x < 20; x++) for (let y = 0; y < 4; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#fff'; g.fillRect(x * 8, y * 8, 8, 8); } });
 checkTex.magFilter = THREE.NearestFilter;
 const bannerTex = canvasTex(1024, 128, (c, w, h) => {
@@ -257,7 +223,7 @@ function fence(side, mat) {
 
 function buildShortcut() {
   // leaves and rejoins the road in the direction of travel, so there is no sharp turn at either end
-  const rich = track.theme.nature === 'rich', { a, b } = track.cut, A = P[a], B = P[b], L = A.distanceTo(B) * 0.25;
+  const kind = track.theme.scenery, { a, b } = track.cut, A = P[a], B = P[b], L = A.distanceTo(B) * 0.25;
   const curve = new THREE.CubicBezierCurve3(A, A.clone().addScaledVector(T[a], L), B.clone().addScaledVector(T[b], -L), B);
   const len = curve.getLength(), n = Math.max(8, Math.round(len / 3));
   cutPts.push(...curve.getSpacedPoints(n));
@@ -268,9 +234,9 @@ function buildShortcut() {
   // above the ground but under the verge and the road, so where they overlap at the ends the road stays on
   // top. Only the height decides: a polygon offset made the ground win at a flat view, and the dirt then
   // popped up in pieces while driving along it
-  ribbonFrom(cutPts, sides, -CUT_W, CUT_W, 0.012, 14, rich ? dirtMaterial() : dirtMat, false);
+  ribbonFrom(cutPts, sides, -CUT_W, CUT_W, 0.012, 14, dirtMaterial(kind), false);
   // hay bales along both edges, off the road
-  const bale = new THREE.CylinderGeometry(0.8, 0.8, 1.6, rich ? 24 : 12).rotateZ(Math.PI / 2), baleM = rich ? strawMaterial() : std(0xe6c35c, { roughness: 0.95 });
+  const bale = new THREE.CylinderGeometry(0.8, 0.8, 1.6, 24).rotateZ(Math.PI / 2), baleM = strawMaterial();
   for (let k = 0; k <= n; k += 2) {
     const p = cutPts[k], s = sides[k];
     for (const sd of [-1, 1]) {
@@ -337,7 +303,7 @@ function addRamp(x, z, fx, fz, half) {
 }
 
 // Standing grass everywhere but on the road with its verges, on the shortcut and under the grandstand
-function plantGrass(bb) {
+function plantGrass(kind, bb) {
   const S = 1024, x0 = bb.minX - 60, z0 = bb.minZ - 60, w = bb.maxX - bb.minX + 120, h = bb.maxZ - bb.minZ + 120;
   const mask = canvasTex(S, S, (g) => {
     g.fillStyle = '#fff'; g.fillRect(0, 0, S, S);
@@ -349,7 +315,7 @@ function plantGrass(bb) {
     if (standPos) { g.beginPath(); g.arc(standPos.x, standPos.z, 19, 0, 7); g.fillStyle = '#000'; g.fill(); }
   });
   mask.flipY = false; mask.generateMipmaps = false; mask.minFilter = THREE.LinearFilter;
-  standingGrass(mask, new THREE.Vector4(x0, z0, w, h), add);
+  standingGrass(kind, mask, new THREE.Vector4(x0, z0, w, h), add);
 }
 
 function buildScenery(th) {
@@ -362,129 +328,48 @@ function buildScenery(th) {
     const x = rnd(bb.minX - 160, bb.maxX + 160), z = rnd(bb.minZ - 160, bb.maxZ + 160);
     if (free(x, z, 5)) spots.push([x, z, rnd(0.75, 1.5), Math.random()]);
   }
-  if (th.nature === 'rich') {
-    plantTrees(spots, add);
-    const cx = (bb.minX + bb.maxX) / 2, cz = (bb.minZ + bb.maxZ) / 2;
-    mountains(cx, cz, Math.hypot(bb.maxX - cx, bb.maxZ - cz) + 175, add);
-    plantGrass(bb);
-    return;
-  }
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v3 = new THREE.Vector3();
-  const place = (list, geoMats, colours) => {
-    const meshes = geoMats.map(([geo, mat]) => new THREE.InstancedMesh(geo, mat, list.length));
-    list.forEach(([x, z, s], i) => {
-      q.setFromEuler(e.set(0, rnd(0, 6.28), 0));
-      m4.compose(v3.set(x, 0, z), q, new THREE.Vector3(s, s, s));
-      meshes.forEach((m, n) => { m.setMatrixAt(i, m4); if (colours && colours[n]) m.setColorAt(i, col(colours[n][i % colours[n].length])); });
-    });
-    for (const m of meshes) { m.castShadow = true; m.receiveShadow = true; add(m); }
-  };
-  const trunkGeo = new THREE.CylinderGeometry(0.35, 0.5, 2.6, 6).translate(0, 1.3, 0);
-  const trunkMat = std(0x7a5234, { roughness: 0.9 });
-  const leafMat = () => new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true });
-  if (th.scenery === 'meadow') {
-    const round = spots.filter((s) => s[3] < 0.6), pine = spots.filter((s) => s[3] >= 0.6);
-    const greens = [0x3f9b3a, 0x4caf50, 0x2e8b57, 0x5fb34d, 0x7bc043, 0x2f7d32];
-    place(round, [[trunkGeo, trunkMat], [new THREE.IcosahedronGeometry(2.5, 0).translate(0, 4.4, 0), leafMat()]], [null, greens]);
-    place(pine, [[trunkGeo, trunkMat], [new THREE.ConeGeometry(2.2, 6, 7).translate(0, 5.4, 0), leafMat()]], [null, greens]);
-  } else if (th.scenery === 'snow') {
-    const pine = spots.filter((s) => s[3] < 0.85), bush = spots.filter((s) => s[3] >= 0.85);
-    const snowM = std(0xffffff, { roughness: 0.7, flatShading: true });
-    place(pine, [
-      [trunkGeo, trunkMat],
-      [new THREE.ConeGeometry(2.4, 4.2, 7).translate(0, 4.2, 0), leafMat()],
-      [new THREE.ConeGeometry(1.8, 3.4, 7).translate(0, 6.4, 0), leafMat()],
-      [new THREE.ConeGeometry(1.0, 2.0, 7).translate(0, 8.0, 0), snowM],
-      [new THREE.CylinderGeometry(1.7, 2.3, 0.35, 7).translate(0, 5.0, 0), snowM],
-    ], [null, [0x2f6f4a, 0x2e7d55, 0x356b4b], [0x2f6f4a, 0x2e7d55, 0x356b4b]]);
-    place(bush, [[new THREE.IcosahedronGeometry(1.6, 1).translate(0, 0.8, 0), snowM]]);
-    // snowmen watching the race
-    for (let n = 0; n < 16; n++) {
-      const i = Math.floor((n / 16) * N + 20), sd = n % 2 ? 1 : -1, lat = sd * (LIM + rnd(6, 14));
-      const x = P[i].x + S[i].x * lat, z = P[i].z + S[i].z * lat;
-      if (!free(x, z, 3)) continue;
-      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = headingAt(i) - sd * Math.PI / 2 + rnd(-0.3, 0.3);
-      const sm = std(0xffffff, { roughness: 0.6 });
-      for (const [y, r] of [[1.1, 1.2], [2.7, 0.85], [3.9, 0.6]]) { const b = mesh(new THREE.SphereGeometry(r, 16, 12), sm); b.position.y = y; g.add(b); }
-      const nose = mesh(new THREE.ConeGeometry(0.13, 0.7, 8), std(0xf08a24)); nose.rotation.x = Math.PI / 2; nose.position.set(0, 3.9, 0.85); g.add(nose);
-      for (const s of [-1, 1]) { const eye = mesh(new THREE.SphereGeometry(0.08, 8, 6), std(0x1b1b22)); eye.position.set(s * 0.22, 4.08, 0.52); g.add(eye); }
-      const hat = mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.6, 14), std([0xef476f, 0x3a86ff, 0x8338ec][n % 3])); hat.position.y = 4.6; g.add(hat);
-      const brim = mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.08, 14), hat.material); brim.position.y = 4.32; g.add(brim);
-      const scarf = mesh(new THREE.TorusGeometry(0.62, 0.14, 8, 18), std([0xffc93c, 0x06b6a4, 0xef476f][n % 3])); scarf.rotation.x = Math.PI / 2; scarf.position.y = 3.4; g.add(scarf);
-      add(g);
-    }
-  } else {
-    const cactus = spots.filter((s) => s[3] < 0.45), rock = spots.filter((s) => s[3] >= 0.45 && s[3] < 0.8), bush = spots.filter((s) => s[3] >= 0.8);
-    const cm = new THREE.MeshStandardMaterial({ roughness: 0.7 });
-    const arm = (s) => {
-      const g1 = new THREE.CylinderGeometry(0.35, 0.35, 1.4, 8).rotateZ(Math.PI / 2).translate(s * 0.9, 2.6 + s * 0.3, 0);
-      const g2 = new THREE.CylinderGeometry(0.35, 0.35, 1.8, 8).translate(s * 1.5, 3.4 + s * 0.3, 0);
-      const cap = new THREE.SphereGeometry(0.35, 8, 6).translate(s * 1.5, 4.3 + s * 0.3, 0);
-      return [[g1, cm], [g2, cm], [cap, cm]];
-    };
-    const greens = [0x4f9a55, 0x5aa864, 0x478d4c];
-    place(cactus, [
-      [new THREE.CylinderGeometry(0.55, 0.6, 5, 10).translate(0, 2.5, 0), cm],
-      [new THREE.SphereGeometry(0.55, 10, 8).translate(0, 5, 0), cm],
-      ...arm(1), ...arm(-1),
-    ], [greens, greens, greens, greens, greens, greens, greens, greens]);
-    place(rock, [[new THREE.DodecahedronGeometry(1.6, 0).scale(1.3, 0.8, 1).translate(0, 0.6, 0), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true })]], [[0xc8693a, 0xb85a33, 0xd9814a, 0xa9542f]]);
-    place(bush, [[new THREE.IcosahedronGeometry(0.9, 0).translate(0, 0.6, 0), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true })]], [[0x9a8f4a, 0xaf9d55, 0x8a8a44]]);
-  }
-
-  // distant hills: green cones, snowy peaks or flat-topped mesas
+  plantAll(th.scenery, spots, add);
   const cx = (bb.minX + bb.maxX) / 2, cz = (bb.minZ + bb.maxZ) / 2;
-  const hillGeo = th.scenery === 'desert' ? new THREE.CylinderGeometry(0.62, 1, 1, 7) : new THREE.ConeGeometry(1, 1, 7);
-  const hills = new THREE.InstancedMesh(hillGeo, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), 46);
-  for (let i = 0; i < 46; i++) {
-    const a = (i / 46) * Math.PI * 2 + rnd(-0.05, 0.05), r = rnd(820, 1150), h = rnd(90, 260) * (th.scenery === 'desert' ? 0.6 : th.scenery === 'snow' ? 1.3 : 1), w = rnd(140, 260);
-    m4.compose(new THREE.Vector3(cx + Math.cos(a) * r, h / 2 - 5, cz + Math.sin(a) * r), q.setFromEuler(e.set(0, rnd(0, 6), 0)), new THREE.Vector3(w, h, w));
-    hills.setMatrixAt(i, m4);
-    hills.setColorAt(i, col(th.hills[i % 3]));
-  }
-  add(hills);
-  if (th.scenery === 'snow') {
-    // white caps on the mountains
-    const caps = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), std(0xffffff, { roughness: 0.8, flatShading: true }), 46);
-    const mm = new THREE.Matrix4(), pp = new THREE.Vector3(), qq = new THREE.Quaternion(), ss = new THREE.Vector3();
-    for (let i = 0; i < 46; i++) {
-      // the top third of each peak, a hair larger so it sits on the surface
-      hills.getMatrixAt(i, mm); mm.decompose(pp, qq, ss);
-      pp.y += ss.y * 0.5 - ss.y * 0.18;
-      mm.compose(pp, qq, ss.set(ss.x * 0.37, ss.y * 0.36, ss.z * 0.37));
-      caps.setMatrixAt(i, mm);
-    }
-    add(caps);
+  mountains(th.scenery, cx, cz, Math.hypot(bb.maxX - cx, bb.maxZ - cz) + 175, add);
+  plantGrass(th.scenery, bb);
+  if (th.scenery !== 'snow') return;
+  // snowmen watching the race
+  for (let n = 0; n < 16; n++) {
+    const i = Math.floor((n / 16) * N + 20), sd = n % 2 ? 1 : -1, lat = sd * (LIM + rnd(6, 14));
+    const x = P[i].x + S[i].x * lat, z = P[i].z + S[i].z * lat;
+    if (!free(x, z, 3)) continue;
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = headingAt(i) - sd * Math.PI / 2 + rnd(-0.3, 0.3);
+    const sm = std(0xffffff, { roughness: 0.6 });
+    for (const [y, r] of [[1.1, 1.2], [2.7, 0.85], [3.9, 0.6]]) { const b = mesh(new THREE.SphereGeometry(r, 16, 12), sm); b.position.y = y; g.add(b); }
+    const nose = mesh(new THREE.ConeGeometry(0.13, 0.7, 8), std(0xf08a24)); nose.rotation.x = Math.PI / 2; nose.position.set(0, 3.9, 0.85); g.add(nose);
+    for (const s of [-1, 1]) { const eye = mesh(new THREE.SphereGeometry(0.08, 8, 6), std(0x1b1b22)); eye.position.set(s * 0.22, 4.08, 0.52); g.add(eye); }
+    const hat = mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.6, 14), std([0xef476f, 0x3a86ff, 0x8338ec][n % 3])); hat.position.y = 4.6; g.add(hat);
+    const brim = mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.08, 14), hat.material); brim.position.y = 4.32; g.add(brim);
+    const scarf = mesh(new THREE.TorusGeometry(0.62, 0.14, 8, 18), std([0xffc93c, 0x06b6a4, 0xef476f][n % 3])); scarf.rotation.x = Math.PI / 2; scarf.position.y = 3.4; g.add(scarf);
+    add(g);
   }
 }
 
 let standPos = null;
 function buildTrack(tr) {
-  const th = tr.theme, rich = th.nature === 'rich';
-  const plainGround = () => {
-    const grassTex = canvasTex(512, 512, (g, w, h) => {
-      g.fillStyle = th.ground[0]; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 9000; i++) { g.fillStyle = th.ground[1][i % 5]; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 2 + Math.random() * 4); }
-    }, true);
-    grassTex.repeat.set(160, 160);
-    // pushed back in depth, so everything lying flat on it wins at any distance and angle
-    return new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
-  };
+  const kind = tr.theme.scenery;
   // in a grid: one huge square is too imprecise in depth and would show through the road under the camera
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200, 40, 40), rich ? groundMaterial() : plainGround());
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200, 40, 40), groundMaterial(kind));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   add(ground);
 
-  const curbM = rich ? curbMaterial() : curbMat, fenceM = rich ? fenceMaterial() : fenceMat;
-  ribbon(-W, W, 0.03, 26, rich ? roadMaterial() : roadMat);
+  const curbM = curbMaterial(kind), fenceM = fenceMaterial(kind);
+  ribbon(-W, W, 0.03, 26, roadMaterial(kind));
   ribbon(W, W + 1.6, 0.06, 3.2, curbM);
   ribbon(-W - 1.6, -W, 0.06, 3.2, curbM);
-  const vergeMat = rich ? vergeMaterial() : new THREE.MeshStandardMaterial({ color: col(th.verge), roughness: 1, side: THREE.DoubleSide });
+  const vergeMat = vergeMaterial(kind);
   ribbon(W + 1.6, W + 5, 0.02, 3.4, vergeMat);
   ribbon(-W - 5, -W - 1.6, 0.02, 3.4, vergeMat);
+  const iceM = kind === 'snow' && iceMaterial(), driftM = kind === 'desert' && driftMaterial();
   for (const zn of tr.zones) {
-    const m = patch(zn.a, zn.b, zn.lat[0], zn.lat[1], 0.04, zn.s === 'ice' ? 18 : 9, zn.s === 'ice' ? iceMat : sandPatchMat);
+    // the picture is as long as the patch is wide, so nothing in it is stretched
+    const m = patch(zn.a, zn.b, zn.lat[0], zn.lat[1], 0.04, zn.lat[1] - zn.lat[0], zn.s === 'ice' ? iceM : driftM);
     m.renderOrder = 1;
   }
   if (tr.cut) buildShortcut();
@@ -548,7 +433,7 @@ function buildTrack(tr) {
       break;
     }
   }
-  buildScenery(th);
+  buildScenery(tr.theme);
 }
 
 // Falling snow around the camera in the snowy valley
@@ -563,23 +448,9 @@ snow.frustumCulled = false;
 snow.visible = false;
 scene.add(snow);
 
-// Clouds
-const clouds = [];
-{
-  const cm = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: col(0xdfefff), emissiveIntensity: 0.45, roughness: 1, flatShading: true });
-  const cg = new THREE.IcosahedronGeometry(1, 1);
-  for (let i = 0; i < 16; i++) {
-    const g = new THREE.Group();
-    for (let k = 0; k < 5; k++) { const m = new THREE.Mesh(cg, cm); m.position.set(k * 9 - 18 + rnd(-3, 3), rnd(-2, 3), rnd(-5, 5)); m.scale.setScalar(rnd(8, 14)); m.scale.y *= 0.6; g.add(m); }
-    g.position.set(rnd(-600, 800), rnd(150, 230), rnd(-500, 800));
-    scene.add(g);
-    clouds.push(g);
-  }
-}
 function updateScenery(dt, cam) {
   updateSky(dt);
-  if (track.theme.nature === 'rich') { updateNature(dt, cam); return; }
-  for (const c of clouds) { c.position.x += dt * 3; if (c.position.x > 900) c.position.x = -700; }
+  updateNature(dt, cam);
   if (!snow.visible) return;
   snow.position.set(cam.x, 0, cam.z);
   for (let i = 0; i < SNOW_N; i++) {
@@ -618,8 +489,6 @@ function loadTrack(n) {
   }
   b.root.visible = true;
   snow.visible = track.theme.scenery === 'snow';
-  // the painted sky has its own clouds
-  for (const c of clouds) c.visible = track.theme.nature !== 'rich';
   setSkyTheme(track.theme);
   return track;
 }
@@ -627,5 +496,5 @@ const currentTrack = () => track;
 
 export {
   N, W, LIM, LAPS, CUT_W, P, T, S, TL, SEG, TRACKS, SURF, cutPts, ramps,
-  headingAt, nearest, nearestFull, circDist, cutAt, rampLift, surfaceAt, loadTrack, currentTrack, updateScenery, clouds,
+  headingAt, nearest, nearestFull, circDist, cutAt, rampLift, surfaceAt, loadTrack, currentTrack, updateScenery,
 };

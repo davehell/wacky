@@ -23,8 +23,9 @@ Pak otevři adresu, kterou Vite vypíše (standardně http://localhost:5188).
   zrychlením a ovládáním
 - tři tratě na tři kola proti pěti soupeřům: Slunečný okruh, Zasněžené údolí s kluzkým ledem
   a sněžením a Pouštní kaňon s písečnými závějemi, které brzdí
-- Slunečný okruh má realistickou přírodu: hory, listnaté i jehličnaté stromy, trávu s květinami ve větru
-  a oblohu s mraky (zvířátka zůstávají kreslená); ostatní tratě mají zatím jednodušší grafiku
+- realistická příroda, zvířátka zůstávají kreslená: na Slunečném okruhu hory, listnaté i jehličnaté stromy
+  a tráva s květinami ve větru, v Zasněženém údolí štíty, smrky pod sněhem, ojíněné břízy a led,
+  v Pouštním kaňonu vrstvené skalní stěny, kaktusy a písek zvlněný větrem
 - skoky přes můstky na každé trati (po dopadu malé turbo) a hliněná zkratka se seníky, která
   se vyplatí hlavně s turbem
 - pohár: všechny tři tratě za sebou, body za umístění (10, 8, 6, 4, 2, 1) a zlatý, stříbrný
