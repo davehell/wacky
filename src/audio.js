@@ -15,10 +15,14 @@ function setGearBase(base) { GEARS = GEAR_F.map((f) => f * base); }
 // On iPhone and iPad (every browser there, Chrome included, runs on WebKit) Web Audio is silenced by
 // the silent mode unless the page asks for media playback, and the context starts, or after a trip to
 // the background ends up, suspended or "interrupted" until it is resumed from a touch.
+// With media playback iOS also keeps the sound running after the game is left, choppy because the
+// music's timer is slowed down there, so the context is suspended while the page is hidden.
 if (navigator.audioSession) navigator.audioSession.type = 'playback';
 const wake = () => { if (AC && AC.state !== 'running') AC.resume(); };
 for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, wake, true);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+const sleep = () => { if (AC && AC.state === 'running') AC.suspend(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(); else wake(); });
+addEventListener('pagehide', sleep);
 function initAudio() {
   if (AC) { wake(); return; }
   try {
