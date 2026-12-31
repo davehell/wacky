@@ -838,7 +838,10 @@ function resize() {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   setupMini();
+  redrawPaused();
 }
+// a paused game is not redrawn, to save the battery, only when its picture may have been lost
+function redrawPaused() { if (paused) { renderer.render(scene, camera); drawMini(); } }
 
 /* ================= Main loop ================= */
 let camH = 0, camHit = 0;
@@ -1135,6 +1138,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  if (paused) return;
   frameUpdate(dt);
   renderer.render(scene, camera);
 }
@@ -1147,6 +1151,7 @@ setCupMode(cupMode);
 selectChar(clamp(Number(store.get('dk-char')) || 0, 0, CHARS.length - 1));
 setKid(kid);
 addEventListener('resize', resize);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) redrawPaused(); });
 resize();
 camera.position.set(player.x + 10, 5, player.z + 10);
 requestAnimationFrame(loop);
