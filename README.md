@@ -21,18 +21,22 @@ Pak otevři adresu, kterou Vite vypíše (standardně http://localhost:5188).
 
 - šest jezdců — žralok, krokodýl, jelen, nosorožec, zajíček a delfín (bez jmen, poznáš je podle tváře), každý s jinou rychlostí,
   zrychlením a ovládáním
-- pět tratí na tři kola proti pěti soupeřům: Slunečný okruh, Zasněžené údolí s kluzkým ledem
-  a sněžením, Pouštní kaňon s písečnými závějemi, které brzdí, Palmový ostrov s loužemi mořské vody
-  a Měsíční základna, kde se skáče vysoko a daleko a na silnici jsou turbo pásy
+- šest tratí na tři kola proti pěti soupeřům: Slunečný okruh, Zasněžené údolí s kluzkým ledem
+  a sněžením, Pouštní kaňon s písečnými závějemi, které brzdí, Palmový ostrov s loužemi mořské vody,
+  Měsíční základna, kde se skáče vysoko a daleko a na silnici jsou turbo pásy, a Veselé město
+  s drncavou dlažbou z kočičích hlav
 - realistická příroda, zvířátka zůstávají kreslená: na Slunečném okruhu hory, listnaté i jehličnaté stromy
   a tráva s květinami ve větru, v Zasněženém údolí štíty, smrky pod sněhem, ojíněné břízy a led,
   v Pouštním kaňonu vrstvené skalní stěny, kaktusy a písek zvlněný větrem, na Palmovém ostrově moře
-  s vlnami a pěnou, palmy, pláže a kouřící sopka, na Měsíci krátery, hvězdy a Země na obloze
+  s vlnami a pěnou, palmy, pláže a kouřící sopka, na Měsíci krátery, hvězdy a Země na obloze,
+  ve městě barevné domy s obchody, mrakodrapy, parky s fontánami a radnice s hodinami,
+  které ukazují skutečný čas
 - lesklé motokáry, od kol létá prach, sníh nebo kouř a zůstávají za nimi stopy
 - tribuna s mávajícími diváky, vlajky, stany a balóny; na loukách ovečky a motýli, na zamrzlém rybníku
   bruslí tučňáci, v poušti se kutálejí suché keře, na ostrově cupitají krabi a z moře vyskakují delfíni,
-  na Měsíci mávají z kráterů mimozemšťánci, jezdí vozítka a startuje raketa
-- denní doba: den, nebo podvečer s lampami, reflektory a nad Zasněženým údolím polární září,
+  na Měsíci mávají z kráterů mimozemšťánci, jezdí vozítka a startuje raketa,
+  ve městě jezdí tramvaje a točí se ruské kolo
+- denní doba: den, nebo podvečer s lampami, reflektory, rozsvícenými okny ve městě a nad Zasněženým údolím polární září,
   na ostrově pochodně, světlušky a světlo majáku
 - skoky přes můstky na každé trati (po dopadu malé turbo) a hliněná zkratka se seníky, která
   se vyplatí hlavně s turbem

@@ -4,7 +4,7 @@ import { canvasTex, dataTex, normalTex } from './render.js';
 
 /* ================= Surfaces ================= */
 // Everything the circuits are paved, covered and fenced with, in several kinds: 'meadow', 'snow',
-// 'desert', 'island' and 'moon'. All of it is painted here pixel by pixel, there are no image files.
+// 'desert', 'island', 'moon' and 'city'. All of it is painted here pixel by pixel, there are no image files.
 
 /* ---------- Noise ---------- */
 // Tileable value noise: `period` cells across, so a texture made of it repeats without a seam
@@ -85,6 +85,15 @@ function moonMap() {
     return h;
   }, (u, v, h) => { const c = clamp(70 + h * 150 + (fbm(u, v, 9, 4, 205) - 0.5) * 50, 60, 205); return [c, c, c * 1.025]; }, 9);
 }
+// Square paving: n by n stones, each of its own shade. offset: every other row shifted by half a stone
+function stones(n, offset, joint, round, seed) {
+  const cell = (u, v) => { const y = Math.floor(v * n), x = u * n + (offset && y % 2 ? 0.5 : 0); return [x - Math.floor(x), v * n - y, noise(((Math.floor(x) % n) + n) % n, y, n, seed)]; };
+  return (u, v) => { const [a, b, t] = cell(u, v), e = Math.min(a, 1 - a, b, 1 - b); return { t, h: smooth(clamp((e - joint) / round, 0, 1)) }; };
+}
+function pavingMap() {
+  const s = stones(8, true, 0.02, 0.05, 320);
+  return painted(512, (u, v) => s(u, v).h * 0.5 + fbm(u, v, 40, 3, 325) * 0.25, (u, v, h) => { const { t, h: k } = s(u, v), c = (168 + t * 40 + (h - 0.5) * 50) * (0.62 + 0.38 * k); return [c, c * 0.97, c * 0.92]; }, 2.2);
+}
 
 // Patches, so the ground is not the same everywhere: a tint of the dry places, a tint of the shady ones
 // and how strong the fine mottling is
@@ -94,9 +103,10 @@ const PATCHES = {
   desert: ['1.1, 0.98, 0.84', '0.84, 0.68, 0.56', '0.76 + 0.46'],
   island: ['1.06, 1.0, 0.92', '0.9, 0.84, 0.78', '0.8 + 0.34'],
   moon: ['1.14, 1.13, 1.1', '0.72, 0.73, 0.78', '0.72 + 0.54'],
+  city: ['1.06, 1.02, 0.96', '0.88, 0.9, 0.94', '0.86 + 0.24'],
 };
 function groundMaterial(kind) {
-  const t = { meadow: meadowMap, snow: snowMap, desert: sandMap, island: beachMap, moon: moonMap }[kind](), [dry, shady, mottle] = PATCHES[kind];
+  const t = { meadow: meadowMap, snow: snowMap, desert: sandMap, island: beachMap, moon: moonMap, city: pavingMap }[kind](), [dry, shady, mottle] = PATCHES[kind];
   t.map.repeat.set(400, 400);
   if (t.normalMap) t.normalMap.repeat.set(400, 400);
   const mat = new THREE.MeshStandardMaterial({ ...t, roughness: kind === 'snow' ? 0.75 : 1, envMapIntensity: 0.8, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
@@ -178,14 +188,14 @@ function roadMaterial(kind) {
   return new THREE.MeshStandardMaterial({ map, normalMap: normalTex(S, h, 1.1), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.82, envMapIntensity: 0.7, side: THREE.DoubleSide });
 }
 // coarse sand and gravel beside the road, or snow pushed off it
-const VERGE = { meadow: [[128, 104, 70], [216, 192, 146]], snow: [[166, 178, 198], [238, 242, 249]], desert: [[146, 88, 54], [218, 154, 102]], island: [[186, 158, 116], [244, 226, 188]], moon: [[92, 92, 98], [164, 164, 169]] };
+const VERGE = { meadow: [[128, 104, 70], [216, 192, 146]], snow: [[166, 178, 198], [238, 242, 249]], desert: [[146, 88, 54], [218, 154, 102]], island: [[186, 158, 116], [244, 226, 188]], moon: [[92, 92, 98], [164, 164, 169]], city: [[138, 132, 124], [196, 190, 180]] };
 function vergeMaterial(kind) {
   const [a, b] = VERGE[kind];
   return new THREE.MeshStandardMaterial({ ...painted(512, (u, v) => Math.random() * (kind === 'snow' ? 0.12 : 0.4) + fbm(u, v, kind === 'snow' ? 12 : 40, 3, 5) * 0.6,
     (u, v, h) => mix3(a, b, clamp(h * 1.1 + (fbm(u, v, 4, 3, 2) - 0.5) * 0.7 + (kind === 'snow' ? 0.2 : 0), 0, 1)), kind === 'snow' ? 5 : 2), roughness: 1, side: THREE.DoubleSide });
 }
 // the shortcut: trodden earth with two wheel ruts and pebbles, grassy, snowy or dusty by its surroundings
-const EARTH = { meadow: [[74, 52, 34], [160, 122, 84]], snow: [[70, 54, 42], [140, 112, 86]], desert: [[112, 62, 38], [186, 118, 74]], island: [[176, 142, 98], [240, 216, 170]], moon: [[82, 82, 88], [156, 156, 162]] };
+const EARTH = { meadow: [[74, 52, 34], [160, 122, 84]], snow: [[70, 54, 42], [140, 112, 86]], desert: [[112, 62, 38], [186, 118, 74]], island: [[176, 142, 98], [240, 216, 170]], moon: [[82, 82, 88], [156, 156, 162]], city: [[138, 112, 80], [212, 188, 148]] };
 function dirtMaterial(kind) {
   const [a, b] = EARTH[kind];
   const rut = (u) => Math.exp(-(((u - 0.3) / 0.07) ** 2)) + Math.exp(-(((u - 0.7) / 0.07) ** 2));
@@ -245,7 +255,7 @@ function blockTex(w, h, colours, alongX, dirt, cap) {
     }
   }, true);
 }
-const SPLASH = { meadow: '70,58,38', snow: '214,224,238', desert: '204,150,98', island: '226,204,162', moon: '140,140,146' };
+const SPLASH = { meadow: '70,58,38', snow: '214,224,238', desert: '204,150,98', island: '226,204,162', moon: '140,140,146', city: '96,92,88' };
 // the two colours of the curbs and of the fence, red and white unless said otherwise
 const CURB = { moon: ['#2a7fd8', '#e6e8ec'] }, FENCE = { moon: ['#e8852a', '#eceef2'] };
 const curbMaterial = (kind) => new THREE.MeshStandardMaterial({ map: blockTex(64, 256, CURB[kind] || ['#c22f38', '#e4e1d8'], false, SPLASH[kind], kind === 'snow'), roughness: 0.7, side: THREE.DoubleSide });
@@ -293,5 +303,11 @@ function padMaterial() {
   m.userData.run = (t) => { map.offset.y = -(t * 1.3) % 1; };
   return m;
 }
+// cobbles laid across the whole road, its ends frayed by missing stones
+function cobbleMaterial() {
+  const s = stones(40, true, 0.06, 0.15, 330);
+  const t = painted(1024, (u, v) => s(u, v).h * 0.75 + fbm(u, v, 60, 2, 335) * 0.25, (u, v, h) => { const { t: k, h: e } = s(u, v), c = (104 + k * 44 + (h - 0.5) * 36) * (0.55 + 0.45 * e); return [c * 1.05, c, c * 0.93]; }, 2);
+  return new THREE.MeshStandardMaterial({ ...t, roughness: 0.72, envMapIntensity: 0.8, side: THREE.DoubleSide });
+}
 
-export { dustMaterial, padMaterial, puddleMaterial, noise, fbm, smooth, mix3, groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMaterial, dirtMaterial, strawMaterial, iceMaterial, driftMaterial };
+export { cobbleMaterial, dustMaterial, padMaterial, puddleMaterial, noise, fbm, smooth, mix3, groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMaterial, dirtMaterial, strawMaterial, iceMaterial, driftMaterial };

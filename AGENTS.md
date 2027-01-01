@@ -27,6 +27,7 @@ The audience is children: characters must be cute and recognisable at a glance, 
 | `src/life.js`       | birds, butterflies, sheep, penguins on the pond, tumbleweeds, dust devils          |
 | `src/island.js`     | the tropical island: coast, sea, palms, beaches, crabs, dolphins, the volcano      |
 | `src/moon.js`       | the Moon: Earth and stars, craters, the base, the rocket, rovers, aliens, saucers  |
+| `src/city.js`       | the city: houses, shops, towers, the town hall, parks, the big wheel, trams, cars  |
 | `src/lamps.js`      | the evening's lamps and torches and the karts' headlights                          |
 | `src/sky.js`        | the painted sky with clouds and the light it gives                                 |
 | `src/characters.js` | the six animal drivers and their menu portraits                                    |

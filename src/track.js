@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { rnd } from './util.js';
 import { scene, canvasTex, std, mesh, setSkyTheme, updateSky } from './render.js';
-import { groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMaterial, dirtMaterial, strawMaterial, iceMaterial, driftMaterial, puddleMaterial, dustMaterial, padMaterial } from './surfaces.js';
+import { groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMaterial, dirtMaterial, strawMaterial, iceMaterial, driftMaterial, puddleMaterial, dustMaterial, padMaterial, cobbleMaterial } from './surfaces.js';
 import { plantAll, mountains, standingGrass, updateNature } from './nature.js';
 import { buildVenue, updateVenue } from './venue.js';
 import { populate, updateLife, addMover } from './life.js';
 import { buildLamps } from './lamps.js';
 import { makeCoast, LAWN, buildGround, buildSea, plantIsland, buildIsland } from './island.js';
 import { buildMoon } from './moon.js';
+import { buildCity } from './city.js';
 
 /* ================= Tracks ================= */
 const N = 900, W = 15, LIM = W + 13, LAPS = 3;
@@ -23,6 +24,7 @@ const SURF = {
   sand: { speed: 0.72, grip: 0.8, rumble: 0.6 },
   water: { speed: 0.82, grip: 0.8, rumble: 0.35 },
   dust: { speed: 0.76, grip: 0.75, rumble: 0.5 },
+  cobbles: { speed: 0.92, grip: 0.85, rumble: 0.35 },
   // a turbo pad: how many seconds of turbo it gives
   boost: { speed: 1, grip: 1, rumble: 0, boost: 0.7 },
 };
@@ -106,6 +108,22 @@ const TRACKS = [
       bounce: 0x5f626c, clouds: -2, scenery: 'moon', lamps: 'globe', swatch: ['#a4a7b0', '#18224a'],
       // the long night of the Moon, lit by the blue light of the Earth
       evening: { sky: [0x02030a, 0x081030, 0x1d2a5e], hemi: [0x9db6ff, 0x4f5878, 0.6], sun: [0x9cc4ff, 0.8], sunAt: [90, 62, -30], bounce: 0x36405e, glow: 0x3f6ad8, halo: 1.5, air: [0.6, 0.7, 1] },
+    },
+  },
+  {
+    id: 'city', name: 'Veselé město', in: 've Veselém městě',
+    ctrl: [[0, 0], [110, 0], [208, 0], [236, 20], [242, 80], [266, 110], [330, 116], [356, 142], [356, 226], [330, 252], [250, 256], [170, 256], [142, 232], [136, 156], [110, 130], [40, 128], [-60, 128], [-90, 104], [-94, 30], [-68, 2]],
+    cut: { a: 300, b: 480 },
+    ramps: [{ i: 702, half: 7 }],
+    zones: [{ a: 170, b: 206, lat: [-W, W], s: 'cobbles' }, { a: 352, b: 392, lat: [-W, W], s: 'cobbles' }, { a: 556, b: 600, lat: [-W, W], s: 'cobbles' }, { a: 792, b: 826, lat: [-W, W], s: 'cobbles' }],
+    theme: {
+      sky: [0x2f78cf, 0x86bdec, 0xd2e2ec], fog: [200, 1900], hemi: [0xe8f1ff, 0x8f8878, 0.45], sun: [0xfff0d8, 1.6],
+      bounce: 0x7d766a, clouds: 0.01, scenery: 'city', swatch: ['#f2a07b', '#86bdec'],
+      // the blue hour, when the windows are already lit
+      evening: {
+        sky: [0x1c2a68, 0x7a5f9e, 0xffa673], hemi: [0xb8b6e6, 0x5c5670, 0.5], sun: [0xff9d78, 0.95], sunAt: [90, 62, 80], bounce: 0x4a4658,
+        glow: 0xff7a4a, halo: 2, cloudy: [0xf29a92, 0x5d5488], clouds: 0.02, air: [0.82, 0.72, 0.84],
+      },
     },
   },
 ];
@@ -395,6 +413,15 @@ function buildScenery(th, coast) {
   // places taken by tents and the like, where nothing may grow
   const clearings = [];
   const free = (x, z, r) => nearestFull(x, z, 3).d > LIM + r && (!coast || coast.inland(x, z) > Math.min(r * 0.6, 7)) && !nearCut(x, z, CUT_W + r) && !clearings.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + r);
+  // random places with r metres to spare: [x, z, scale, random number]
+  const scatter = (n, r) => {
+    const spots = [];
+    for (let guard = 0; spots.length < n && guard < 20000; guard++) {
+      const x = rnd(bb.minX - 160, bb.maxX + 160), z = rnd(bb.minZ - 160, bb.maxZ + 160);
+      if (free(x, z, r)) spots.push([x, z, rnd(0.75, 1.5), Math.random()]);
+    }
+    return spots;
+  };
   const land = {
     kind: th.scenery, N, W, LIM, free, add, frame: trackFrame, middle: [cx, cz],
     place: (i, lat) => [P[i].x + S[i].x * lat, P[i].z + S[i].z * lat, headingAt(i)],
@@ -404,23 +431,22 @@ function buildScenery(th, coast) {
   land.glows = [];
   buildVenue(land);
   populate(th.scenery, land);
+  const evenings = new THREE.Group(), lawns = [];
+  if (th.scenery === 'city') buildCity(land, { spots: scatter(900, 3), evenings, lit: root.lit, lawns, seg: SEG });
   // street lamps by turns on both sides, with an arm over the road; they stand there only in the evening
   const lamps = [];
   for (let i = 6, s = 1; i < N - 4; i += 13, s = -s) { const [x, z, h] = land.place(i, s * (LIM + 1.6)); if (free(x, z, 1)) lamps.push([x, z, h - s * Math.PI / 2]); }
   root.lamps = buildLamps(lamps, land.glows, th.lamps);
+  root.lamps.add(evenings);
   add(root.lamps);
-  if (coast) buildIsland(land, coast, root.lamps);
-  const spots = [];
-  let guard = 0;
-  while (spots.length < (coast ? 430 : 520) && guard++ < 20000) {
-    const x = rnd(bb.minX - 160, bb.maxX + 160), z = rnd(bb.minZ - 160, bb.maxZ + 160);
-    if (free(x, z, 5)) spots.push([x, z, rnd(0.75, 1.5), Math.random()]);
-  }
+  if (coast) buildIsland(land, coast, evenings);
+  const spots = scatter(coast ? 430 : 520, 5);
   if (coast) plantIsland(spots, coast, add);
-  else if (th.scenery === 'moon') buildMoon(land, spots, root.lamps);
-  else plantAll(th.scenery, spots, add);
+  else if (th.scenery === 'moon') buildMoon(land, spots, evenings);
+  else if (th.scenery !== 'city') plantAll(th.scenery, spots, add);
   mountains(th.scenery, cx, cz, land.reach, add);
-  if (th.scenery !== 'moon') plantGrass(th.scenery, bb, clearings, coast && ((x, z) => LAWN(coast.inland(x, z), x, z) > 0.5));
+  const grassy = { island: (x, z) => LAWN(coast.inland(x, z), x, z) > 0.5, city: (x, z) => lawns.some((l) => Math.hypot(l[0] - x, l[1] - z) < l[2] - 0.5) }[th.scenery];
+  if (th.scenery !== 'moon') plantGrass(th.scenery, bb, grassy && !coast ? [] : clearings, grassy);
   if (th.scenery !== 'snow') return;
   // snowmen watching the race
   for (let n = 0; n < 16; n++) {
@@ -461,7 +487,7 @@ function buildTrack(tr) {
   const vergeMat = vergeMaterial(kind);
   ribbon(W + 1.6, W + 5, 0.02, 3.4, vergeMat);
   ribbon(-W - 5, -W - 1.6, 0.02, 3.4, vergeMat);
-  const PATCH = { ice: iceMaterial, sand: driftMaterial, water: puddleMaterial, dust: dustMaterial, boost: padMaterial }, mats = {};
+  const PATCH = { ice: iceMaterial, sand: driftMaterial, water: puddleMaterial, dust: dustMaterial, boost: padMaterial, cobbles: cobbleMaterial }, mats = {};
   for (const zn of tr.zones) {
     // the picture is as long as the patch is wide, so nothing in it is stretched; a pool or a heap of dust is one whole picture
     mats[zn.s] ??= PATCH[zn.s]();
@@ -532,6 +558,8 @@ function loadTrack(n) {
   cutPts.length = ramps.length = 0;
   if (!b) {
     root = new THREE.Group();
+    // materials that light up in the evening
+    root.lit = [];
     scene.add(root);
     buildTrack(track);
     b = { root, cutPts: cutPts.slice(), ramps: ramps.slice() };
@@ -551,6 +579,7 @@ function showTime() {
   const th = track.theme;
   if (!themes.has(th)) themes.set(th, { ...th, ...th.evening });
   current.lamps.visible = evening;
+  for (const m of current.lit) m.emissiveIntensity = evening ? 1 : 0;
   setSkyTheme(evening ? themes.get(th) : th);
 }
 // evening instead of day, here and on the circuits loaded later

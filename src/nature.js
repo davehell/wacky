@@ -344,6 +344,7 @@ const GRASS = {
   // count, blades in a tuft, height, colours of the foot and the tip and how much drier (yellower) some tufts are
   meadow: { count: 8000, blades: 8, tall: 1, foot: [0.05, 0.11, 0.022], tip: [0.13, 0.26, 0.045], dry: 0.25, flowers: true },
   snow: { count: 1300, blades: 7, tall: 1.25, foot: [0.3, 0.24, 0.16], tip: [0.55, 0.44, 0.28], dry: 0.2 },
+  city: { count: 5000, blades: 8, tall: 0.8, foot: [0.05, 0.11, 0.022], tip: [0.13, 0.26, 0.045], dry: 0.15, flowers: true },
   island: { count: 5200, blades: 8, tall: 1.15, foot: [0.05, 0.13, 0.025], tip: [0.16, 0.34, 0.05], dry: 0.2, flowers: true },
   desert: { count: 1700, blades: 13, tall: 1.35, foot: [0.24, 0.17, 0.07], tip: [0.62, 0.47, 0.2], dry: 0.2 },
 };
@@ -399,4 +400,4 @@ function updateNature(dt, cam) {
   field.time.value += dt;
 }
 
-export { plant, leafyCrown, leafCards, foliage, leafShadow, boulder, rockMaterial, RANGES, plantAll, mountains, standingGrass, updateNature };
+export { plant, trunk, leafyCrown, leafCards, foliage, leafShadow, boulder, rockMaterial, RANGES, plantAll, mountains, standingGrass, updateNature };
