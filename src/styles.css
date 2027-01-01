@@ -176,6 +176,14 @@ h2 { margin: 4px 0 -6px; font-size: 12px; font-weight: 800; letter-spacing: 0.12
 .track[aria-checked="true"] { background: #fff; border-color: var(--ink); box-shadow: 0 3px 0 var(--ink); }
 .track canvas { width: 100%; aspect-ratio: 3 / 2; border-radius: 10px; display: block; }
 .track b { font-size: 13px; line-height: 1.15; text-align: center; }
+.track { position: relative; }
+.track.is-loading canvas { filter: brightness(0.6); }
+/* turns by transform only, so it keeps going while the circuit is being built */
+.track.is-loading::after {
+  content: ''; position: absolute; left: 50%; top: 38%; width: 34px; height: 34px; margin: -17px 0 0 -17px;
+  border: 5px solid rgba(255, 255, 255, 0.45); border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--line); padding: 5px; border-radius: 14px; }
 .seg--2 { grid-template-columns: repeat(2, 1fr); }
 .hint { margin: -4px 0 0; font-size: 13px; color: var(--ink-soft); }

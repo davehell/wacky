@@ -12,9 +12,12 @@ const HASH = new Float32Array(65536).map(() => Math.random());
 const smooth = (t) => t * t * (3 - 2 * t);
 function noise(x, y, period, seed = 0) {
   const x0 = Math.floor(x), y0 = Math.floor(y), u = smooth(x - x0), v = smooth(y - y0);
-  const w = (n) => ((n % period) + period) % period;
-  const h = (i, j) => HASH[(w(i) * 193 + w(j) * 6151 + seed * 9277) & 65535];
-  const a = h(x0, y0), b = h(x0 + 1, y0), c = h(x0, y0 + 1), d = h(x0 + 1, y0 + 1);
+  // written out without helper functions: textures call this millions of times while a circuit loads
+  let i = x0 % period, j = y0 % period;
+  if (i < 0) i += period;
+  if (j < 0) j += period;
+  const i0 = i * 193, i1 = (i + 1 < period ? i + 1 : 0) * 193, j0 = j * 6151 + seed * 9277, j1 = (j + 1 < period ? j + 1 : 0) * 6151 + seed * 9277;
+  const a = HASH[(i0 + j0) & 65535], b = HASH[(i1 + j0) & 65535], c = HASH[(i0 + j1) & 65535], d = HASH[(i1 + j1) & 65535];
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 // several octaves, 0…1; x and y run 0…1 over one repetition

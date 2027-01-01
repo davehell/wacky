@@ -694,9 +694,25 @@ TRACKS.forEach((tr, i) => {
   b.className = 'track'; b.setAttribute('role', 'radio');
   b.innerHTML = `<canvas width="150" height="100"></canvas><b>${tr.name}</b>`;
   drawTrackPreview(b.querySelector('canvas'), tr);
-  b.addEventListener('click', () => selectTrack(i));
+  b.addEventListener('click', () => pickTrack(i));
   tracksEl.appendChild(b);
 });
+const checkTrack = (i) => tracksEl.querySelectorAll('.track').forEach((b, j) => b.setAttribute('aria-checked', String(j === i)));
+// Building a circuit for the first time blocks the page for a while. So the menu first shows what was picked
+// and that it is loading, and only then builds it. Of several taps in the meantime the last one counts.
+let picked = null;
+function pickTrack(i) {
+  if (picked === null && i === trackIdx) return;
+  const waiting = picked !== null;
+  picked = i;
+  checkTrack(i);
+  tracksEl.querySelectorAll('.track').forEach((b, j) => b.classList.toggle('is-loading', j === i));
+  // a frame gets painted between the two
+  if (!waiting) requestAnimationFrame(() => setTimeout(loadPicked, 0));
+}
+function loadPicked() {
+  if (picked !== null) selectTrack(picked);
+}
 // the outline of a circuit in its own colours, seen the same way round as on the minimap
 function drawTrackPreview(cv, tr) {
   const g = cv.getContext('2d'), w = cv.width, h = cv.height;
@@ -715,13 +731,16 @@ function drawTrackPreview(cv, tr) {
 }
 // remember: false while the cup goes from one circuit to the next
 function selectTrack(i, remember = true) {
+  picked = null;
   trackIdx = i;
   if (remember) store.set('dk-track', String(i));
   loadTrack(i);
   placeBoxes();
   placeHedgehogs([...BOX_ROWS.map((f) => Math.floor(N * f)), ...currentTrack().ramps.map((r) => r.i)]);
-  tracksEl.querySelectorAll('.track').forEach((b, j) => b.setAttribute('aria-checked', String(j === i)));
+  checkTrack(i);
   placeGrid(); setupMini(); showBest();
+  // the first frame of a new circuit still takes long, the sign stays until it is drawn
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (picked === null) tracksEl.querySelectorAll('.track').forEach((b) => b.classList.remove('is-loading')); }));
 }
 document.querySelectorAll('#cc button').forEach((b) => b.addEventListener('click', () => {
   ccIdx = Number(b.dataset.cc);
@@ -796,6 +815,8 @@ function startRace() {
   requestAnimationFrame(setupMini);
 }
 function start() {
+  // a circuit picked a moment ago and not loaded yet
+  loadPicked();
   if (!cupMode) { startRace(); return; }
   cup = { round: 0, pts: new Map(karts.map((k) => [k, 0])), last: new Map() };
   selectTrack(0, false);

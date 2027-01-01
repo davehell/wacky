@@ -23,6 +23,8 @@ renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.CustomToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// asking after each new shader whether it compiled waits for the graphics card; only worth it while developing
+renderer.debug.checkShaderErrors = import.meta.env.DEV;
 stage.appendChild(renderer.domElement);
 const MAX_ANISO = renderer.capabilities.getMaxAnisotropy();
 
