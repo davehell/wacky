@@ -85,6 +85,8 @@ function osc(type, f, t, dur, out, detune = 0) {
   const o = AC.createOscillator();
   o.type = type; o.frequency.setValueAtTime(f, t); o.detune.value = detune;
   o.connect(out); o.start(t); o.stop(t + dur + 0.05);
+  // unplugged after playing, together with what it played into
+  o.onended = () => { o.disconnect(); out.disconnect(); };
   return o;
 }
 function lowpass(f, out) { const l = AC.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = f; l.connect(out); return l; }
@@ -97,6 +99,7 @@ const LEADS = {
     const o = osc('sine', f, t, dur + 0.1, g);
     const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = 5; lg.gain.value = f * 0.008;
     lfo.connect(lg).connect(o.frequency); lfo.start(t); lfo.stop(t + dur + 0.15);
+    lfo.onended = () => { lfo.disconnect(); lg.disconnect(); };
     osc('triangle', f * 2, t, dur, env(t, dur, 0.012, 0.05));
   },
 };
@@ -106,6 +109,7 @@ function hit(t, type, f, dur, vol, q = 1) {
   const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = env(t, dur, vol, 0.002);
   s.buffer = noise; fl.type = type; fl.frequency.value = f; fl.Q.value = q;
   s.connect(fl).connect(g); s.start(t); s.stop(t + dur + 0.05);
+  s.onended = () => { s.disconnect(); fl.disconnect(); g.disconnect(); };
 }
 // light percussion only: a soft thump, never a boom
 function kick(t) { const g = env(t, 0.16, 0.16, 0.003); const o = osc('sine', 150, t, 0.16, g); o.frequency.exponentialRampToValueAtTime(60, t + 0.12); }

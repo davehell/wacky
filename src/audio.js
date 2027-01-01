@@ -82,6 +82,8 @@ function note(freq, at, dur, type = 'sine', vol = 0.1, endFreq = 0) {
   g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(sfxBus); o.start(t); o.stop(t + dur + 0.05);
+  // unplugged after playing: some tablets keep finished sounds around and stutter after a long play
+  o.onended = () => { o.disconnect(); g.disconnect(); };
 }
 function whoosh(at, dur, type, f0, f1, vol, q = 1) {
   if (!AC) return;
@@ -92,6 +94,7 @@ function whoosh(at, dur, type, f0, f1, vol, q = 1) {
   g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.2);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   s.connect(f).connect(g).connect(sfxBus); s.start(t); s.stop(t + dur + 0.05);
+  s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
 }
 const sfx = {
   pickup: () => { note(1047, 0, 0.16, 'triangle', 0.07); note(1319, 0.06, 0.16, 'triangle', 0.07); note(1568, 0.12, 0.22, 'triangle', 0.07); },
