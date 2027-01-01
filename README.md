@@ -21,18 +21,20 @@ Pak otevři adresu, kterou Vite vypíše (standardně http://localhost:5188).
 
 - šest jezdců — žralok, krokodýl, jelen, nosorožec, zajíček a delfín (bez jmen, poznáš je podle tváře), každý s jinou rychlostí,
   zrychlením a ovládáním
-- tři tratě na tři kola proti pěti soupeřům: Slunečný okruh, Zasněžené údolí s kluzkým ledem
-  a sněžením a Pouštní kaňon s písečnými závějemi, které brzdí
+- čtyři tratě na tři kola proti pěti soupeřům: Slunečný okruh, Zasněžené údolí s kluzkým ledem
+  a sněžením, Pouštní kaňon s písečnými závějemi, které brzdí, a Palmový ostrov s loužemi mořské vody
 - realistická příroda, zvířátka zůstávají kreslená: na Slunečném okruhu hory, listnaté i jehličnaté stromy
   a tráva s květinami ve větru, v Zasněženém údolí štíty, smrky pod sněhem, ojíněné břízy a led,
-  v Pouštním kaňonu vrstvené skalní stěny, kaktusy a písek zvlněný větrem
+  v Pouštním kaňonu vrstvené skalní stěny, kaktusy a písek zvlněný větrem, na Palmovém ostrově moře
+  s vlnami a pěnou, palmy, pláže a kouřící sopka
 - lesklé motokáry, od kol létá prach, sníh nebo kouř a zůstávají za nimi stopy
 - tribuna s mávajícími diváky, vlajky, stany a balóny; na loukách ovečky a motýli, na zamrzlém rybníku
-  bruslí tučňáci, v poušti se kutálejí suché keře
-- denní doba: den, nebo podvečer s lampami, reflektory a nad Zasněženým údolím polární září
+  bruslí tučňáci, v poušti se kutálejí suché keře, na ostrově cupitají krabi a z moře vyskakují delfíni
+- denní doba: den, nebo podvečer s lampami, reflektory a nad Zasněženým údolím polární září,
+  na ostrově pochodně, světlušky a světlo majáku
 - skoky přes můstky na každé trati (po dopadu malé turbo) a hliněná zkratka se seníky, která
   se vyplatí hlavně s turbem
-- pohár: všechny tři tratě za sebou, body za umístění (10, 8, 6, 4, 2, 1) a zlatý, stříbrný
+- pohár: všechny tratě za sebou, body za umístění (10, 8, 6, 4, 2, 1) a zlatý, stříbrný
   nebo bronzový pohár na konci
 - jezdci reagují pohybem hlavy: střelec se zaraduje, soupeř, který tě předjede, se
   ohlédne a zamává, a ten, koho předjedeš, se zarazí
@@ -80,7 +82,6 @@ doleva, doprava a střílej.
 
 ## Nápady na další práci
 
-- další tratě (zasněžená, plážová)
 - split-screen pro dva hráče
 - mód „Shoot the Duck“ z původní hry
 - chytřejší soupeři, kteří se vyhýbají pastím

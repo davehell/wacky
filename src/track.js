@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { rnd } from './util.js';
 import { scene, canvasTex, std, mesh, setSkyTheme, updateSky } from './render.js';
-import { groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMaterial, dirtMaterial, strawMaterial, iceMaterial, driftMaterial } from './surfaces.js';
+import { groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMaterial, dirtMaterial, strawMaterial, iceMaterial, driftMaterial, puddleMaterial } from './surfaces.js';
 import { plantAll, mountains, standingGrass, updateNature } from './nature.js';
 import { buildVenue, updateVenue } from './venue.js';
 import { populate, updateLife } from './life.js';
 import { buildLamps } from './lamps.js';
+import { makeCoast, LAWN, buildGround, buildSea, plantIsland, buildIsland } from './island.js';
 
 /* ================= Tracks ================= */
 const N = 900, W = 15, LIM = W + 13, LAPS = 3;
@@ -19,11 +20,12 @@ const SURF = {
   dirt: { speed: 0.58, grip: 0.75, rumble: 0.5 },
   ice: { speed: 1, grip: 0.3, rumble: 0 },
   sand: { speed: 0.72, grip: 0.8, rumble: 0.6 },
+  water: { speed: 0.82, grip: 0.8, rumble: 0.35 },
 };
 
-// ctrl: the circuit's control points; cut: a dirt shortcut from road index a to b; ramps: jumps on the road (index and the half width they cover); zones: ice or sand patches
+// ctrl: the circuit's control points; cut: a dirt shortcut from road index a to b; ramps: jumps on the road (index and the half width they cover); zones: patches of another surface
 // theme: sky from the top down to the horizon, the light, `bounce` the colour of the light coming back up from the
-// ground, `evening` what is different in the evening, `clouds` more or fewer of them, `scenery` the kind of nature (nature.js, surfaces.js)
+// ground, `evening` what is different in the evening, `clouds` more or fewer of them, `scenery` the kind of nature (nature.js, surfaces.js), `lamps` the kind of lamps
 const TRACKS = [
   {
     id: 'sunny', name: 'Slunečný okruh', in: 'na Slunečném okruhu',
@@ -68,6 +70,21 @@ const TRACKS = [
       evening: {
         sky: [0x47509c, 0xee8468, 0xffbe7e], hemi: [0xffd8c0, 0x9a5c3c, 0.42], sun: [0xffa062, 1.7], sunAt: [80, 44, -110], bounce: 0x85502e,
         glow: 0xff7a3a, halo: 3, cloudy: [0xffb890, 0xa06a8c], clouds: 0.02, air: [1, 0.82, 0.68],
+      },
+    },
+  },
+  {
+    id: 'island', name: 'Palmový ostrov', in: 'na Palmovém ostrově',
+    ctrl: [[0, 0], [170, 0], [262, 26], [310, 104], [282, 190], [204, 214], [150, 172], [106, 118], [40, 120], [6, 178], [-44, 224], [-104, 206], [-112, 144], [-160, 112], [-184, 46], [-140, -6], [-70, -4]],
+    cut: { a: 364, b: 592 },
+    ramps: [{ i: 742, half: 7 }],
+    zones: [{ a: 196, b: 216, lat: [-W, 2], s: 'water' }, { a: 288, b: 306, lat: [-2, W], s: 'water' }, { a: 462, b: 482, lat: [-W, W], s: 'water' }, { a: 690, b: 706, lat: [-W, 0], s: 'water' }],
+    theme: {
+      sky: [0x1f74cc, 0x6fc0ee, 0xcdeaf2], fog: [220, 2500], hemi: [0xe8f6ff, 0xc9b58a, 0.38], sun: [0xfff3dc, 1.7],
+      bounce: 0x9c8a62, clouds: -0.02, scenery: 'island', lamps: 'torch', swatch: ['#f2dca6', '#2fc0cf'],
+      evening: {
+        sky: [0x46489c, 0xf27d92, 0xffc08a], hemi: [0xffd6d8, 0xa27a5c, 0.45], sun: [0xff9c66, 1.7], sunAt: [110, 42, -70], bounce: 0x7d5c48,
+        glow: 0xff7a4a, halo: 3, cloudy: [0xffb0a0, 0x9a6ca0], clouds: 0.03, air: [1, 0.82, 0.76],
       },
     },
   },
@@ -169,6 +186,16 @@ const rampTex = canvasTex(128, 128, (g, w, h) => {
   g.fillStyle = '#14213d';
   for (let n = -1; n < 3; n++) { g.beginPath(); const y = n * 48 + 20; g.moveTo(0, y + 30); g.lineTo(w / 2, y); g.lineTo(w, y + 30); g.lineTo(w, y + 52); g.lineTo(w / 2, y + 22); g.lineTo(0, y + 52); g.fill(); }
 }, true);
+// on the island of planks, painted over
+const plankTex = canvasTex(256, 256, (g, w) => {
+  for (let n = 0; n < 8; n++) {
+    const y = n * 32, v = rnd(0.86, 1.08); g.fillStyle = `rgb(${196 * v},${146 * v},${92 * v})`; g.fillRect(0, y, w, 32);
+    for (let k = 0; k < 26; k++) { g.fillStyle = `rgba(92,58,28,${rnd(0.08, 0.28)})`; g.fillRect(rnd(-40, w), y + rnd(0, 30), rnd(30, 150), 1.4); }
+    g.fillStyle = 'rgba(50,30,14,0.75)'; g.fillRect(0, y, w, 2.5); for (const x of [16, w - 22]) g.fillRect(x, y + 13, 5, 5);
+  }
+  g.fillStyle = 'rgba(255,201,60,0.88)';
+  for (const y of [34, 162]) { g.beginPath(); g.moveTo(40, y + 62); g.lineTo(w / 2, y); g.lineTo(w - 40, y + 62); g.lineTo(w - 40, y + 92); g.lineTo(w / 2, y + 30); g.lineTo(40, y + 92); g.fill(); }
+}, true);
 const signTex = canvasTex(256, 96, (g, w, h) => {
   g.fillStyle = '#c98b4c'; g.fillRect(0, 0, w, h);
   g.fillStyle = 'rgba(120,76,40,0.5)'; for (let y = 10; y < h; y += 18) g.fillRect(0, y, w, 3);
@@ -233,12 +260,14 @@ function fence(side, mat) {
   add(m);
 }
 
-function buildShortcut() {
-  // leaves and rejoins the road in the direction of travel, so there is no sharp turn at either end
-  const kind = track.theme.scenery, { a, b } = track.cut, A = P[a], B = P[b], L = A.distanceTo(B) * 0.25;
+// its centre line leaves and rejoins the road in the direction of travel, so there is no sharp turn at either end
+function layShortcut() {
+  const { a, b } = track.cut, A = P[a], B = P[b], L = A.distanceTo(B) * 0.25;
   const curve = new THREE.CubicBezierCurve3(A, A.clone().addScaledVector(T[a], L), B.clone().addScaledVector(T[b], -L), B);
-  const len = curve.getLength(), n = Math.max(8, Math.round(len / 3));
-  cutPts.push(...curve.getSpacedPoints(n));
+  cutPts.push(...curve.getSpacedPoints(Math.max(8, Math.round(curve.getLength() / 3))));
+}
+function buildShortcut() {
+  const kind = track.theme.scenery, n = cutPts.length - 1;
   const sides = cutPts.map((p, k) => {
     const q = cutPts[Math.min(k + 1, n)], o = cutPts[Math.max(k - 1, 0)], t = q.clone().sub(o).normalize();
     return new THREE.Vector3(t.z, 0, -t.x);
@@ -305,9 +334,10 @@ function addRamp(x, z, fx, fz, half) {
   geo.translate(0, 0, -half); geo.rotateY(-Math.PI / 2);
   // after rotating, x of the shape runs along +z and the extrusion along x
   // the extruded faces (slope, back and underside) get the chevrons, the two triangular ends stay plain
-  const side = std(0x14213d, { roughness: 0.6 });
-  const top = new THREE.MeshStandardMaterial({ map: rampTex, roughness: 0.6 });
-  rampTex.repeat.set(0.25, 0.14);
+  const wood = track.theme.scenery === 'island';
+  const side = wood ? std(0x8a5a30, { roughness: 0.9 }) : std(0x14213d, { roughness: 0.6 });
+  const top = new THREE.MeshStandardMaterial({ map: wood ? plankTex : rampTex, roughness: wood ? 0.85 : 0.6 });
+  for (const t of [rampTex, plankTex]) t.repeat.set(0.25, 0.14);
   const m = mesh(geo, [side, top]);
   m.position.set(x, 0.02, z);
   m.rotation.y = Math.atan2(fx, fz);
@@ -315,10 +345,12 @@ function addRamp(x, z, fx, fz, half) {
 }
 
 // Standing grass everywhere but on the road with its verges, on the shortcut and in the clearings
-function plantGrass(kind, bb, clearings) {
+// grassy(x, z), where it does not grow all over: whether there is any
+function plantGrass(kind, bb, clearings, grassy) {
   const S = 1024, x0 = bb.minX - 60, z0 = bb.minZ - 60, w = bb.maxX - bb.minX + 120, h = bb.maxZ - bb.minZ + 120;
   const mask = canvasTex(S, S, (g) => {
     g.fillStyle = '#fff'; g.fillRect(0, 0, S, S);
+    if (grassy) { g.fillStyle = '#000'; for (let y = 0; y < S; y += 4) for (let x = 0; x < S; x += 4) if (!grassy(x0 + (x / S) * w, z0 + (y / S) * h)) g.fillRect(x, y, 4, 4); }
     g.scale(S / w, S / h); g.translate(-x0, -z0);
     g.lineJoin = 'round';
     const line = (pts, width, closed) => { g.beginPath(); for (const p of pts) g.lineTo(p.x, p.z); if (closed) g.closePath(); g.lineWidth = width; g.stroke(); };
@@ -331,17 +363,23 @@ function plantGrass(kind, bb, clearings) {
   standingGrass(kind, mask, new THREE.Vector4(x0, z0, w, h), add);
 }
 
-function buildScenery(th) {
+function bounds() {
   const bb = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
   for (const p of P) { bb.minX = Math.min(bb.minX, p.x); bb.maxX = Math.max(bb.maxX, p.x); bb.minZ = Math.min(bb.minZ, p.z); bb.maxZ = Math.max(bb.maxZ, p.z); }
+  return bb;
+}
+// coast: of the island, where nothing may stand in the water
+function buildScenery(th, coast) {
+  const bb = bounds();
   const cx = (bb.minX + bb.maxX) / 2, cz = (bb.minZ + bb.maxZ) / 2;
   // places taken by tents and the like, where nothing may grow
   const clearings = [];
-  const free = (x, z, r) => nearestFull(x, z, 3).d > LIM + r && !nearCut(x, z, CUT_W + r) && !clearings.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + r);
+  const free = (x, z, r) => nearestFull(x, z, 3).d > LIM + r && (!coast || coast.inland(x, z) > Math.min(r * 0.6, 7)) && !nearCut(x, z, CUT_W + r) && !clearings.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + r);
   const land = {
     N, W, LIM, free, add, frame: trackFrame, middle: [cx, cz],
     place: (i, lat) => [P[i].x + S[i].x * lat, P[i].z + S[i].z * lat, headingAt(i)],
     clear: (x, z, r) => clearings.push({ x, z, r }),
+    reach: Math.hypot(bb.maxX - cx, bb.maxZ - cz) + 175,
   };
   land.glows = [];
   buildVenue(land);
@@ -349,17 +387,18 @@ function buildScenery(th) {
   // street lamps by turns on both sides, with an arm over the road; they stand there only in the evening
   const lamps = [];
   for (let i = 6, s = 1; i < N - 4; i += 13, s = -s) { const [x, z, h] = land.place(i, s * (LIM + 1.6)); if (free(x, z, 1)) lamps.push([x, z, h - s * Math.PI / 2]); }
-  root.lamps = buildLamps(lamps, land.glows);
+  root.lamps = buildLamps(lamps, land.glows, th.lamps);
   add(root.lamps);
+  if (coast) buildIsland(land, coast, root.lamps);
   const spots = [];
   let guard = 0;
-  while (spots.length < 520 && guard++ < 20000) {
+  while (spots.length < (coast ? 430 : 520) && guard++ < 20000) {
     const x = rnd(bb.minX - 160, bb.maxX + 160), z = rnd(bb.minZ - 160, bb.maxZ + 160);
     if (free(x, z, 5)) spots.push([x, z, rnd(0.75, 1.5), Math.random()]);
   }
-  plantAll(th.scenery, spots, add);
-  mountains(th.scenery, cx, cz, Math.hypot(bb.maxX - cx, bb.maxZ - cz) + 175, add);
-  plantGrass(th.scenery, bb, clearings);
+  if (coast) plantIsland(spots, coast, add); else plantAll(th.scenery, spots, add);
+  mountains(th.scenery, cx, cz, land.reach, add);
+  plantGrass(th.scenery, bb, clearings, coast && ((x, z) => LAWN(coast.inland(x, z), x, z) > 0.5));
   if (th.scenery !== 'snow') return;
   // snowmen watching the race
   for (let n = 0; n < 16; n++) {
@@ -380,11 +419,18 @@ function buildScenery(th) {
 
 function buildTrack(tr) {
   const kind = tr.theme.scenery;
-  // in a grid: one huge square is too imprecise in depth and would show through the road under the camera
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200, 40, 40), groundMaterial(kind));
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  add(ground);
+  if (tr.cut) layShortcut();
+  const coast = kind === 'island' && makeCoast(P, cutPts, nearestFull, N);
+  if (coast) {
+    const bb = bounds(), area = [bb.minX - 130, bb.maxX + 130, bb.minZ - 130, bb.maxZ + 130];
+    buildGround(coast, area, add); buildSea(coast, area, add);
+  } else {
+    // in a grid: one huge square is too imprecise in depth and would show through the road under the camera
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200, 40, 40), groundMaterial(kind));
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    add(ground);
+  }
 
   const curbM = curbMaterial(kind), fenceM = fenceMaterial(kind);
   ribbon(-W, W, 0.03, 26, roadMaterial(kind));
@@ -393,10 +439,11 @@ function buildTrack(tr) {
   const vergeMat = vergeMaterial(kind);
   ribbon(W + 1.6, W + 5, 0.02, 3.4, vergeMat);
   ribbon(-W - 5, -W - 1.6, 0.02, 3.4, vergeMat);
-  const iceM = kind === 'snow' && iceMaterial(), driftM = kind === 'desert' && driftMaterial();
+  const PATCH = { ice: iceMaterial, sand: driftMaterial, water: puddleMaterial }, mats = {};
   for (const zn of tr.zones) {
-    // the picture is as long as the patch is wide, so nothing in it is stretched
-    const m = patch(zn.a, zn.b, zn.lat[0], zn.lat[1], 0.04, zn.lat[1] - zn.lat[0], zn.s === 'ice' ? iceM : driftM);
+    // the picture is as long as the patch is wide, so nothing in it is stretched; a pool is one whole picture
+    mats[zn.s] ??= PATCH[zn.s]();
+    const m = patch(zn.a, zn.b, zn.lat[0], zn.lat[1], 0.04, zn.s === 'water' ? ((zn.b - zn.a) * SEG) : zn.lat[1] - zn.lat[0], mats[zn.s]);
     m.renderOrder = 1;
   }
   if (tr.cut) buildShortcut();
@@ -414,7 +461,7 @@ function buildTrack(tr) {
     g.add(line);
   }
 
-  buildScenery(tr.theme);
+  buildScenery(tr.theme, coast);
 }
 
 // Falling snow around the camera in the snowy valley

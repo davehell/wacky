@@ -9,6 +9,7 @@ import { iceMaterial, fbm } from './surfaces.js';
 // Meadow: birds, butterflies and grazing sheep. Snow: a frozen pond with skating penguins and birds.
 // Desert: tumbleweeds, dust devils and big birds circling high above the canyon.
 
+// shared with the circuits that have a module of their own (island.js and the like)
 const time = { value: 0 }, eye = { value: new THREE.Vector3() };
 function dye(g, hex) {
   const c = col(hex), n = g.attributes.position.count, a = new Float32Array(n * 3);
@@ -69,6 +70,7 @@ const flock = (cx, cy, cz, r, hues, size, speed, beat) => () => [[cx + rnd(-9, 9
 /* ---------- Things that are moved one by one ---------- */
 // each runs only while its circuit is the one being driven: { root, step(t, dt) }
 const movers = [];
+const addMover = (root, step) => movers.push({ root, step });
 
 const SHEEP = (dark) => join(
   [[0, 0.95, 0, 0.62, 0.52, 0.85], [0.28, 1.15, -0.35, 0.36, 0.33, 0.38], [-0.28, 1.15, -0.3, 0.36, 0.33, 0.38], [0.2, 1.2, 0.3, 0.38, 0.32, 0.38], [-0.22, 1.18, 0.34, 0.36, 0.32, 0.38], [0, 1, -0.8, 0.2, 0.2, 0.2]].map((b) => ball(dark ? 0x57483e : 0xf1ece0, ...b)),
@@ -188,7 +190,7 @@ function populate(kind, { N, LIM, place, free, clear, add, middle: [cx, cz] }) {
   } else if (kind === 'snow') {
     for (const { x, z } of spots(17, 3, 2, 90)) { clear(x, z, 19); pond(x, z, 15, root); }
     root.add(circling(12, flock(cx, 42, cz, 80, [0x2f3542, 0x444c5c], 1.4, 0.16, 8)));
-  } else {
+  } else if (kind === 'desert') {
     const weed = WEED();
     for (let n = 0; n < 9; n++) {
       const s = n % 2 ? 1 : -1, lat = s * (LIM + rnd(4, 13)), path = [];
@@ -199,9 +201,11 @@ function populate(kind, { N, LIM, place, free, clear, add, middle: [cx, cz] }) {
     root.add(circling(7, flock(cx + 30, 66, cz, 45, [0x2a211c, 0x3a2d24], 2.8, 0.1, 3)));
   }
 }
+// on the circuit being driven, and not waiting for the evening
+function shown(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
 function updateLife(dt, cam) {
   time.value += dt; eye.value.copy(cam);
-  for (const m of movers) if (m.root.parent.visible) m.step(time.value, dt);
+  for (const m of movers) if (shown(m.root)) m.step(time.value, dt);
 }
 
-export { populate, updateLife };
+export { populate, updateLife, time, eye, addMover, dye, join, ball, furry, circling, flock };

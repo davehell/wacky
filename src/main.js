@@ -636,7 +636,7 @@ function setupMini() {
   for (const zn of currentTrack().zones) {
     g.beginPath();
     for (let i = zn.a, first = true; ; i = (i + 1) % N, first = false) { const [x, y] = mapPt(P[i].x, P[i].z); first ? g.moveTo(x, y) : g.lineTo(x, y); if (i === zn.b) break; }
-    g.strokeStyle = zn.s === 'ice' ? '#7cc8f2' : '#e0a95c'; g.lineWidth = 5 * dpr; g.stroke();
+    g.strokeStyle = { ice: '#7cc8f2', sand: '#e0a95c', water: '#35b8c4' }[zn.s]; g.lineWidth = 5 * dpr; g.stroke();
   }
   // the shortcut as a dashed dirt path, the jumps as yellow bars
   if (cutPts.length) {

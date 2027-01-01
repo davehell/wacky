@@ -37,28 +37,41 @@ const POST = BufferGeometryUtils.mergeBufferGeometries([
 ]);
 const BULB = new THREE.SphereGeometry(0.3, 12, 8).scale(1, 0.5, 1).translate(0, 7.24, 2.6);
 
+// on the island bamboo torches, their flame at (0, 4.1, 0)
+const TORCH = BufferGeometryUtils.mergeBufferGeometries([
+  new THREE.CylinderGeometry(0.1, 0.13, 3.5, 8).translate(0, 1.75, 0), new THREE.CylinderGeometry(0.34, 0.14, 0.6, 10).translate(0, 3.65, 0),
+  ...[0.9, 1.8, 2.7].map((y) => new THREE.TorusGeometry(0.13, 0.03, 5, 10).rotateX(Math.PI / 2).translate(0, y, 0)),
+]);
+const FIRE = new THREE.SphereGeometry(0.27, 10, 8).scale(1, 1.7, 1).translate(0, 4.1, 0);
+// post and light, their colours, and where the head is: how high and how far over the road
+const STYLES = {
+  street: { post: POST, bulb: BULB, metal: () => std(0x2a3140, { metalness: 0.5, roughness: 0.45 }), light: 0xfff0cc, y: 7.2, out: 2.6, size: 6 },
+  torch: { post: TORCH, bulb: FIRE, metal: () => std(0xa9803f, { roughness: 0.8 }), light: 0xffb54a, y: 4.2, out: 0, size: 5 },
+};
+
 // spots: [x, z, turn]; glows: other lights that only shine [x, y, z, size]
-function buildLamps(spots, glows) {
+function buildLamps(spots, glows, style = 'street') {
+  const look = STYLES[style];
   const g = new THREE.Group(), m4 = new THREE.Matrix4(), n = spots.length;
   const inst = (geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; g.add(m); return m; };
-  const posts = inst(POST, std(0x2a3140, { metalness: 0.5, roughness: 0.45 })), bulbs = inst(BULB, new THREE.MeshBasicMaterial({ color: col(0xfff0cc), fog: false }));
+  const posts = inst(look.post, look.metal()), bulbs = inst(look.bulb, new THREE.MeshBasicMaterial({ color: col(look.light), fog: false }));
   // a wide pool and a brighter one in its middle
   const pools = [34, 20].map((d, i) => inst(new THREE.PlaneGeometry(d, d).rotateX(-Math.PI / 2), poolMats[i])), pos = [];
   posts.castShadow = true;
   for (const p of pools) p.renderOrder = 2;
   spots.forEach(([x, z, turn], i) => {
     posts.setMatrixAt(i, m4.makeRotationY(turn).setPosition(x, 0, z)); bulbs.setMatrixAt(i, m4);
-    const hx = x + Math.sin(turn) * 2.6, hz = z + Math.cos(turn) * 2.6;
+    const hx = x + Math.sin(turn) * look.out, hz = z + Math.cos(turn) * look.out;
     m4.makeTranslation(hx + Math.sin(turn) * 5, 0.075, hz + Math.cos(turn) * 5);
     for (const p of pools) p.setMatrixAt(i, m4);
-    pos.push(hx, 7.2, hz);
+    pos.push(hx, look.y, hz);
   });
   const halo = (list, size) => {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
     const p = new THREE.Points(geo, new THREE.PointsMaterial({ size, map: soft, color: new THREE.Color(1, 0.72, 0.36), transparent: true, opacity: 0.75, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
     p.renderOrder = 4; g.add(p);
   };
-  halo(pos, 6);
+  halo(pos, look.size);
   if (glows.length) halo(glows.flat(), 3.4);
   return g;
 }

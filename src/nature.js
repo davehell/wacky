@@ -218,10 +218,12 @@ function plant(add, list, parts, { tilt = 0.04, stretch = 0.15 } = {}) {
     });
   });
 }
+// the material of a crown and of its shadow
+const cards = (k) => { const t = twigTex(k); return { mat: foliage(t), shadow: leafShadow(t) }; };
+const leafCards = () => cards('leaf');
 // spots: [x, z, scale, random 0…1]; the shares say up to which random number each plant gets a spot
 function plantAll(kind, spots, add) {
   const share = (a, b) => spots.filter((s) => s[3] >= a && s[3] < b);
-  const cards = (k) => { const t = twigTex(k); return { mat: foliage(t), shadow: leafShadow(t) }; };
   const birchBark = () => barkMaterial([232, 228, 218], [120, 114, 106]), spruceBark = () => barkMaterial([112, 84, 62], [48, 34, 26]);
   const birchCrown = [[0, 7.6, 0, 1.1], [0.35, 6.3, 0.2, 1.45], [-0.3, 5.0, -0.2, 1.55], [0.1, 3.9, 0.3, 1.2]];
   if (kind === 'meadow') {
@@ -238,7 +240,7 @@ function plantAll(kind, spots, add) {
     const icy = (ny) => (ny > 0.42 ? [1.5, 1.6, 1.72] : [0.42, 0.44, 0.5]), rock = rockMaterial();
     plant(add, share(0.88, 0.95), [{ geo: boulder(2.4, 1.7, 1.9, 1, icy), mat: rock }]);
     plant(add, share(0.95, 1), [{ geo: boulder(1.6, 1.9, 1.5, 2, icy), mat: rock }]);
-  } else {
+  } else if (kind === 'desert') {
     const skin = { mat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }), tint: [0x5f7f45, 0x6c8a4c, 0x55753f], bright: 1.7 };
     plant(add, share(0, 0.16), [{ geo: saguaro([[0.3, 2.3, 1.25, 2.3], [3.3, 2.9, 1.1, 1.8]]), ...skin }]);
     plant(add, share(0.16, 0.28), [{ geo: saguaro([[1.2, 1.9, 1.15, 1.7], [3.9, 2.5, 1.3, 2.5], [5.6, 3.2, 0.95, 1.2]]), ...skin }]);
@@ -342,6 +344,7 @@ const GRASS = {
   // count, blades in a tuft, height, colours of the foot and the tip and how much drier (yellower) some tufts are
   meadow: { count: 8000, blades: 8, tall: 1, foot: [0.05, 0.11, 0.022], tip: [0.13, 0.26, 0.045], dry: 0.25, flowers: true },
   snow: { count: 1300, blades: 7, tall: 1.25, foot: [0.3, 0.24, 0.16], tip: [0.55, 0.44, 0.28], dry: 0.2 },
+  island: { count: 5200, blades: 8, tall: 1.15, foot: [0.05, 0.13, 0.025], tip: [0.16, 0.34, 0.05], dry: 0.2, flowers: true },
   desert: { count: 1700, blades: 13, tall: 1.35, foot: [0.24, 0.17, 0.07], tip: [0.62, 0.47, 0.2], dry: 0.2 },
 };
 function standingGrass(kind, mask, area, add) {
@@ -396,4 +399,4 @@ function updateNature(dt, cam) {
   field.time.value += dt;
 }
 
-export { plantAll, mountains, standingGrass, updateNature };
+export { plant, leafyCrown, leafCards, foliage, leafShadow, boulder, rockMaterial, RANGES, plantAll, mountains, standingGrass, updateNature };
