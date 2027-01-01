@@ -24,7 +24,6 @@ Pak otevři adresu, kterou Vite vypíše (standardně http://localhost:5188).
 - šest tratí na tři kola proti pěti soupeřům: Slunečný okruh, Zasněžené údolí s kluzkým ledem
   a sněžením, Pouštní kaňon s písečnými závějemi, které brzdí, Palmový ostrov s loužemi mořské vody,
   Měsíční základna, kde se skáče vysoko a daleko a na silnici jsou turbo pásy, a Veselé město
-  s drncavou dlažbou z kočičích hlav
 - realistická příroda, zvířátka zůstávají kreslená: na Slunečném okruhu hory, listnaté i jehličnaté stromy
   a tráva s květinami ve větru, v Zasněženém údolí štíty, smrky pod sněhem, ojíněné břízy a led,
   v Pouštním kaňonu vrstvené skalní stěny, kaktusy a písek zvlněný větrem, na Palmovém ostrově moře

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { rnd } from './util.js';
 import { scene, canvasTex, std, mesh, setSkyTheme, updateSky } from './render.js';
-import { groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMaterial, dirtMaterial, strawMaterial, iceMaterial, driftMaterial, puddleMaterial, dustMaterial, padMaterial, cobbleMaterial } from './surfaces.js';
+import { groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMaterial, dirtMaterial, strawMaterial, iceMaterial, driftMaterial, puddleMaterial, dustMaterial, padMaterial } from './surfaces.js';
 import { plantAll, mountains, standingGrass, updateNature } from './nature.js';
 import { buildVenue, updateVenue } from './venue.js';
 import { populate, updateLife, addMover } from './life.js';
@@ -24,7 +24,6 @@ const SURF = {
   sand: { speed: 0.72, grip: 0.8, rumble: 0.6 },
   water: { speed: 0.82, grip: 0.8, rumble: 0.35 },
   dust: { speed: 0.76, grip: 0.75, rumble: 0.5 },
-  cobbles: { speed: 0.92, grip: 0.85, rumble: 0.35 },
   // a turbo pad: how many seconds of turbo it gives
   boost: { speed: 1, grip: 1, rumble: 0, boost: 0.7 },
 };
@@ -115,7 +114,7 @@ const TRACKS = [
     ctrl: [[0, 0], [110, 0], [208, 0], [236, 20], [242, 80], [266, 110], [330, 116], [356, 142], [356, 226], [330, 252], [250, 256], [170, 256], [142, 232], [136, 156], [110, 130], [40, 128], [-60, 128], [-90, 104], [-94, 30], [-68, 2]],
     cut: { a: 300, b: 480 },
     ramps: [{ i: 702, half: 7 }],
-    zones: [{ a: 170, b: 206, lat: [-W, W], s: 'cobbles' }, { a: 352, b: 392, lat: [-W, W], s: 'cobbles' }, { a: 556, b: 600, lat: [-W, W], s: 'cobbles' }, { a: 792, b: 826, lat: [-W, W], s: 'cobbles' }],
+    zones: [],
     theme: {
       sky: [0x2f78cf, 0x86bdec, 0xd2e2ec], fog: [200, 1900], hemi: [0xe8f1ff, 0x8f8878, 0.45], sun: [0xfff0d8, 1.6],
       bounce: 0x7d766a, clouds: 0.01, scenery: 'city', swatch: ['#f2a07b', '#86bdec'],
@@ -487,7 +486,7 @@ function buildTrack(tr) {
   const vergeMat = vergeMaterial(kind);
   ribbon(W + 1.6, W + 5, 0.02, 3.4, vergeMat);
   ribbon(-W - 5, -W - 1.6, 0.02, 3.4, vergeMat);
-  const PATCH = { ice: iceMaterial, sand: driftMaterial, water: puddleMaterial, dust: dustMaterial, boost: padMaterial, cobbles: cobbleMaterial }, mats = {};
+  const PATCH = { ice: iceMaterial, sand: driftMaterial, water: puddleMaterial, dust: dustMaterial, boost: padMaterial }, mats = {};
   for (const zn of tr.zones) {
     // the picture is as long as the patch is wide, so nothing in it is stretched; a pool or a heap of dust is one whole picture
     mats[zn.s] ??= PATCH[zn.s]();

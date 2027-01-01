@@ -303,11 +303,4 @@ function padMaterial() {
   m.userData.run = (t) => { map.offset.y = -(t * 1.3) % 1; };
   return m;
 }
-// cobbles laid across the whole road, its ends frayed by missing stones
-function cobbleMaterial() {
-  const s = stones(40, true, 0.06, 0.15, 330);
-  const t = painted(1024, (u, v) => s(u, v).h * 0.75 + fbm(u, v, 60, 2, 335) * 0.25, (u, v, h) => { const { t: k, h: e } = s(u, v), c = (104 + k * 44 + (h - 0.5) * 36) * (0.55 + 0.45 * e); return [c * 1.05, c, c * 0.93]; }, 2);
-  return new THREE.MeshStandardMaterial({ ...t, roughness: 0.72, envMapIntensity: 0.8, side: THREE.DoubleSide });
-}
-
-export { cobbleMaterial, dustMaterial, padMaterial, puddleMaterial, noise, fbm, smooth, mix3, groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMaterial, dirtMaterial, strawMaterial, iceMaterial, driftMaterial };
+export { dustMaterial, padMaterial, puddleMaterial, noise, fbm, smooth, mix3, groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMaterial, dirtMaterial, strawMaterial, iceMaterial, driftMaterial };
