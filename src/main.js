@@ -238,6 +238,8 @@ function stepKart(k, inp, dt) {
   const surf = surfaceAt(k.idx, k.lat, k.x, k.z), off = surf.rumble > 0;
   k.surf = surf;
   let maxS = base * k.mul * surf.speed;
+  // a turbo pad on the road
+  if (surf.boost && k.y < 0.2 && k.spin <= 0) { if (k.isPlayer && k.boost <= 0) sfx.boost(); k.boost = Math.max(k.boost, surf.boost); }
   if (k.rain > 0) { k.rain -= dt; maxS *= 0.7; }
   if (k.boost > 0) { k.boost -= dt; maxS = Math.max(maxS, base * 1.38); k.speed += 55 * dt; }
   else if (inp.throttle && k.speed < maxS) k.speed += 25 * dt * (1 - 0.55 * Math.max(0, k.speed) / maxS);
@@ -286,7 +288,7 @@ function stepKart(k, inp, dt) {
     if (k.rampH > 1.1 && k.speed > 12) takeOff(k);
     k.rampH = 0;
     if (k.hopV || k.y > 0) {
-      k.y += k.hopV * dt; k.hopV -= 24 * dt;
+      k.y += k.hopV * dt; k.hopV -= (currentTrack().gravity || 24) * dt;
       if (k.y <= 0) { k.y = 0; k.hopV = 0; if (k.air) land(k); }
     }
   }
@@ -636,7 +638,7 @@ function setupMini() {
   for (const zn of currentTrack().zones) {
     g.beginPath();
     for (let i = zn.a, first = true; ; i = (i + 1) % N, first = false) { const [x, y] = mapPt(P[i].x, P[i].z); first ? g.moveTo(x, y) : g.lineTo(x, y); if (i === zn.b) break; }
-    g.strokeStyle = { ice: '#7cc8f2', sand: '#e0a95c', water: '#35b8c4' }[zn.s]; g.lineWidth = 5 * dpr; g.stroke();
+    g.strokeStyle = { ice: '#7cc8f2', sand: '#e0a95c', water: '#35b8c4', dust: '#8f939e', boost: '#19c8f0' }[zn.s]; g.lineWidth = 5 * dpr; g.stroke();
   }
   // the shortcut as a dashed dirt path, the jumps as yellow bars
   if (cutPts.length) {

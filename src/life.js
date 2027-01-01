@@ -17,7 +17,7 @@ function dye(g, hex) {
   g.setAttribute('color', new THREE.BufferAttribute(a, 3));
   return g;
 }
-const join = (...p) => BufferGeometryUtils.mergeBufferGeometries(p.flat().map((g) => { const h = g.index ? g.toNonIndexed() : g; h.clearGroups(); return h; }));
+const join = (...p) => BufferGeometryUtils.mergeBufferGeometries(p.flat(3).map((g) => { const h = g.index ? g.toNonIndexed() : g; h.clearGroups(); return h; }));
 const ball = (hex, x, y, z, sx, sy = sx, sz = sx, seg = 12) => dye(new THREE.SphereGeometry(1, seg, Math.round(seg * 0.7)).scale(sx, sy, sz).translate(x, y, z), hex);
 const furry = () => std(0xffffff, { vertexColors: true, roughness: 0.85 });
 

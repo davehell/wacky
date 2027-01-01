@@ -69,10 +69,12 @@ const G = {
   sand: { dust: [0.88, 0.7, 0.46], thick: 0.75, rut: [0.74, 0.64, 0.54], deep: 0.85 },
   water: { dust: [0.86, 0.96, 1], thick: 0.9 },
   beach: { dust: [0.94, 0.86, 0.68], thick: 0.7, rut: [0.78, 0.7, 0.6], deep: 0.8 },
+  moon: { dust: [0.62, 0.62, 0.66], thick: 0.75, rut: [0.6, 0.6, 0.63], deep: 0.9 },
   redDirt: { dust: [0.78, 0.5, 0.33], thick: 0.7, rut: [0.68, 0.58, 0.52], deep: 0.75 },
 };
 function groundOf(k) {
   const kind = currentTrack().theme.scenery;
+  if (kind === 'moon') return k.surf === SURF.road || k.surf === SURF.boost ? null : G.moon;
   if (k.surf === SURF.water) return G.water;
   if (kind === 'island' && (k.surf === SURF.off || k.surf === SURF.dirt)) return G.beach;
   if (k.surf === SURF.off) return kind === 'snow' ? G.snow : kind === 'desert' ? G.sand : Math.abs(k.lat) < W + 5 ? G.gravel : G.grass;

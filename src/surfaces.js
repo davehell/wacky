@@ -4,7 +4,7 @@ import { canvasTex, dataTex, normalTex } from './render.js';
 
 /* ================= Surfaces ================= */
 // Everything the circuits are paved, covered and fenced with, in several kinds: 'meadow', 'snow',
-// 'desert' and 'island'. All of it is painted here pixel by pixel, there are no image files.
+// 'desert', 'island' and 'moon'. All of it is painted here pixel by pixel, there are no image files.
 
 /* ---------- Noise ---------- */
 // Tileable value noise: `period` cells across, so a texture made of it repeats without a seam
@@ -76,6 +76,15 @@ const sandMap = () => painted(512, ripples(26, 90), (u, v, h) => mix3([188, 141,
 
 // the pale coral sand of a beach
 const beachMap = () => painted(512, ripples(20, 150), (u, v, h) => { const k = Math.random() > 0.994 ? 22 : 0; return mix3([206, 178, 136], [247, 231, 196], clamp(h * 0.75 + (fbm(u, v, 6, 4, 155) - 0.5) * 0.9 + 0.2, 0, 1)).map((c) => Math.min(255, c + k)); }, 1.3);
+// moon dust, pitted with little craters
+function moonMap() {
+  const pits = Array.from({ length: 46 }, () => [Math.random(), Math.random(), 0.008 + 0.05 * Math.random() ** 3]), wrap = (d) => d - Math.round(d);
+  return painted(512, (u, v) => {
+    let h = 0.35 + fbm(u, v, 5, 6, 200) * 0.3 + Math.random() * 0.05;
+    for (const [x, y, r] of pits) { const dx = wrap(u - x), dy = wrap(v - y), d = Math.hypot(dx, dy) / r; if (d < 1.6) h += (d < 1 ? (d * d - 0.72) * 0.3 : 0.084 * (1.6 - d) / 0.6) * Math.min(1, r * 34); }
+    return h;
+  }, (u, v, h) => { const c = clamp(70 + h * 150 + (fbm(u, v, 9, 4, 205) - 0.5) * 50, 60, 205); return [c, c, c * 1.025]; }, 9);
+}
 
 // Patches, so the ground is not the same everywhere: a tint of the dry places, a tint of the shady ones
 // and how strong the fine mottling is
@@ -84,9 +93,10 @@ const PATCHES = {
   snow: ['1.0, 1.0, 1.0', '0.8, 0.88, 1.0', '0.84 + 0.26'],
   desert: ['1.1, 0.98, 0.84', '0.84, 0.68, 0.56', '0.76 + 0.46'],
   island: ['1.06, 1.0, 0.92', '0.9, 0.84, 0.78', '0.8 + 0.34'],
+  moon: ['1.14, 1.13, 1.1', '0.72, 0.73, 0.78', '0.72 + 0.54'],
 };
 function groundMaterial(kind) {
-  const t = { meadow: meadowMap, snow: snowMap, desert: sandMap, island: beachMap }[kind](), [dry, shady, mottle] = PATCHES[kind];
+  const t = { meadow: meadowMap, snow: snowMap, desert: sandMap, island: beachMap, moon: moonMap }[kind](), [dry, shady, mottle] = PATCHES[kind];
   t.map.repeat.set(400, 400);
   if (t.normalMap) t.normalMap.repeat.set(400, 400);
   const mat = new THREE.MeshStandardMaterial({ ...t, roughness: kind === 'snow' ? 0.75 : 1, envMapIntensity: 0.8, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
@@ -124,7 +134,7 @@ function groundMaterial(kind) {
 
 /* ---------- Road, verge, curbs and fence ---------- */
 // what drifts onto the road from its edges
-const DRIFT = { snow: [232, 238, 247], desert: [214, 172, 120], island: [232, 212, 172] };
+const DRIFT = { snow: [232, 238, 247], desert: [214, 172, 120], island: [232, 212, 172], moon: [146, 146, 152] };
 function roadMaterial(kind) {
   const S = 1024, h = new Float32Array(S * S);
   // stones of all sizes, worn smooth where the wheels run
@@ -168,14 +178,14 @@ function roadMaterial(kind) {
   return new THREE.MeshStandardMaterial({ map, normalMap: normalTex(S, h, 1.1), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.82, envMapIntensity: 0.7, side: THREE.DoubleSide });
 }
 // coarse sand and gravel beside the road, or snow pushed off it
-const VERGE = { meadow: [[128, 104, 70], [216, 192, 146]], snow: [[166, 178, 198], [238, 242, 249]], desert: [[146, 88, 54], [218, 154, 102]], island: [[186, 158, 116], [244, 226, 188]] };
+const VERGE = { meadow: [[128, 104, 70], [216, 192, 146]], snow: [[166, 178, 198], [238, 242, 249]], desert: [[146, 88, 54], [218, 154, 102]], island: [[186, 158, 116], [244, 226, 188]], moon: [[92, 92, 98], [164, 164, 169]] };
 function vergeMaterial(kind) {
   const [a, b] = VERGE[kind];
   return new THREE.MeshStandardMaterial({ ...painted(512, (u, v) => Math.random() * (kind === 'snow' ? 0.12 : 0.4) + fbm(u, v, kind === 'snow' ? 12 : 40, 3, 5) * 0.6,
     (u, v, h) => mix3(a, b, clamp(h * 1.1 + (fbm(u, v, 4, 3, 2) - 0.5) * 0.7 + (kind === 'snow' ? 0.2 : 0), 0, 1)), kind === 'snow' ? 5 : 2), roughness: 1, side: THREE.DoubleSide });
 }
 // the shortcut: trodden earth with two wheel ruts and pebbles, grassy, snowy or dusty by its surroundings
-const EARTH = { meadow: [[74, 52, 34], [160, 122, 84]], snow: [[70, 54, 42], [140, 112, 86]], desert: [[112, 62, 38], [186, 118, 74]], island: [[176, 142, 98], [240, 216, 170]] };
+const EARTH = { meadow: [[74, 52, 34], [160, 122, 84]], snow: [[70, 54, 42], [140, 112, 86]], desert: [[112, 62, 38], [186, 118, 74]], island: [[176, 142, 98], [240, 216, 170]], moon: [[82, 82, 88], [156, 156, 162]] };
 function dirtMaterial(kind) {
   const [a, b] = EARTH[kind];
   const rut = (u) => Math.exp(-(((u - 0.3) / 0.07) ** 2)) + Math.exp(-(((u - 0.7) / 0.07) ** 2));
@@ -235,9 +245,11 @@ function blockTex(w, h, colours, alongX, dirt, cap) {
     }
   }, true);
 }
-const SPLASH = { meadow: '70,58,38', snow: '214,224,238', desert: '204,150,98', island: '226,204,162' };
-const curbMaterial = (kind) => new THREE.MeshStandardMaterial({ map: blockTex(64, 256, ['#c22f38', '#e4e1d8'], false, SPLASH[kind], kind === 'snow'), roughness: 0.7, side: THREE.DoubleSide });
-const fenceMaterial = (kind) => new THREE.MeshStandardMaterial({ map: blockTex(256, 64, ['#cf3b52', '#ece9e2'], true, SPLASH[kind], kind === 'snow'), roughness: 0.75, side: THREE.DoubleSide });
+const SPLASH = { meadow: '70,58,38', snow: '214,224,238', desert: '204,150,98', island: '226,204,162', moon: '140,140,146' };
+// the two colours of the curbs and of the fence, red and white unless said otherwise
+const CURB = { moon: ['#2a7fd8', '#e6e8ec'] }, FENCE = { moon: ['#e8852a', '#eceef2'] };
+const curbMaterial = (kind) => new THREE.MeshStandardMaterial({ map: blockTex(64, 256, CURB[kind] || ['#c22f38', '#e4e1d8'], false, SPLASH[kind], kind === 'snow'), roughness: 0.7, side: THREE.DoubleSide });
+const fenceMaterial = (kind) => new THREE.MeshStandardMaterial({ map: blockTex(256, 64, FENCE[kind] || ['#cf3b52', '#ece9e2'], true, SPLASH[kind], kind === 'snow'), roughness: 0.75, side: THREE.DoubleSide });
 
 /* ---------- Patches lying on the road ---------- */
 // their sides (u = 0 and 1) fray out over the road
@@ -259,13 +271,27 @@ function iceMaterial() {
 }
 // a sand drift
 const driftMaterial = () => new THREE.MeshStandardMaterial({ ...painted(512, ripples(16, 110), (u, v, h) => [...mix3([190, 130, 70], [240, 194, 124], clamp(h * 0.9 + 0.05, 0, 1)), fray(u, v)], 3), roughness: 1, transparent: true, side: THREE.DoubleSide });
+// how deep inside a patch rounded off on all sides, with a ragged edge; negative outside
+const shape = (u, v) => 1 - Math.pow(Math.abs(u * 2 - 1), 4) - Math.pow(Math.abs(v * 2 - 1), 3) - (fbm(u, v, 7, 4, 161) - 0.35) * 0.9;
 // a shallow pool the sea left on the road
 function puddleMaterial() {
-  // rounded off on all sides, with a ragged edge
-  const shape = (u, v) => 1 - Math.pow(Math.abs(u * 2 - 1), 4) - Math.pow(Math.abs(v * 2 - 1), 3) - (fbm(u, v, 7, 4, 161) - 0.35) * 0.9;
   const t = painted(512, (u, v) => fbm(u, v, 6, 4, 160) * 0.5 + 0.5 * (1 - Math.abs(fbm(u, v, 9, 3, 165) * 2 - 1)),
     (u, v, h) => { const e = shape(u, v); return [...mix3([30, 92, 104], [96, 168, 172], clamp((h - 0.35) * 2.2, 0, 1)), 255 * smooth(clamp(e * 7, 0, 1)) * (0.5 + 0.22 * smooth(clamp(e * 2, 0, 1)))]; }, 2.2);
   return new THREE.MeshStandardMaterial({ ...t, roughness: 0.06, envMapIntensity: 1.2, transparent: true, side: THREE.DoubleSide });
 }
+// a drift of deep moon dust
+const dustMaterial = () => new THREE.MeshStandardMaterial({ ...painted(512, ripples(11, 240), (u, v, h) => { const c = clamp(104 + h * 78, 0, 255); return [c, c, c * 1.03, 255 * smooth(clamp(shape(u, v) * 5, 0, 1))]; }, 3), roughness: 1, transparent: true, side: THREE.DoubleSide });
+// a turbo pad: glowing arrows running forward; `run` moves them
+function padMaterial() {
+  const map = canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = '#10204a'; g.fillRect(0, 0, w, h);
+    g.lineCap = g.lineJoin = 'round'; g.shadowColor = '#38e1ff'; g.shadowBlur = 10;
+    for (const y of [-34, 30, 94]) { g.beginPath(); g.moveTo(22, y + 44); g.lineTo(w / 2, y + 8); g.lineTo(w - 22, y + 44); g.strokeStyle = '#5ff0ff'; g.lineWidth = 13; g.stroke(); g.strokeStyle = '#e8feff'; g.lineWidth = 4; g.stroke(); }
+    g.shadowBlur = 0; g.fillStyle = '#ffc93c'; g.fillRect(0, 0, 7, h); g.fillRect(w - 7, 0, 7, h);
+  }, true);
+  const m = new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: new THREE.Color(0.75, 0.75, 0.75), roughness: 0.4, side: THREE.DoubleSide });
+  m.userData.run = (t) => { map.offset.y = -(t * 1.3) % 1; };
+  return m;
+}
 
-export { puddleMaterial, noise, fbm, smooth, mix3, groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMaterial, dirtMaterial, strawMaterial, iceMaterial, driftMaterial };
+export { dustMaterial, padMaterial, puddleMaterial, noise, fbm, smooth, mix3, groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMaterial, dirtMaterial, strawMaterial, iceMaterial, driftMaterial };

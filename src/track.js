@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { rnd } from './util.js';
 import { scene, canvasTex, std, mesh, setSkyTheme, updateSky } from './render.js';
-import { groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMaterial, dirtMaterial, strawMaterial, iceMaterial, driftMaterial, puddleMaterial } from './surfaces.js';
+import { groundMaterial, roadMaterial, vergeMaterial, curbMaterial, fenceMaterial, dirtMaterial, strawMaterial, iceMaterial, driftMaterial, puddleMaterial, dustMaterial, padMaterial } from './surfaces.js';
 import { plantAll, mountains, standingGrass, updateNature } from './nature.js';
 import { buildVenue, updateVenue } from './venue.js';
-import { populate, updateLife } from './life.js';
+import { populate, updateLife, addMover } from './life.js';
 import { buildLamps } from './lamps.js';
 import { makeCoast, LAWN, buildGround, buildSea, plantIsland, buildIsland } from './island.js';
+import { buildMoon } from './moon.js';
 
 /* ================= Tracks ================= */
 const N = 900, W = 15, LIM = W + 13, LAPS = 3;
@@ -21,9 +22,12 @@ const SURF = {
   ice: { speed: 1, grip: 0.3, rumble: 0 },
   sand: { speed: 0.72, grip: 0.8, rumble: 0.6 },
   water: { speed: 0.82, grip: 0.8, rumble: 0.35 },
+  dust: { speed: 0.76, grip: 0.75, rumble: 0.5 },
+  // a turbo pad: how many seconds of turbo it gives
+  boost: { speed: 1, grip: 1, rumble: 0, boost: 0.7 },
 };
 
-// ctrl: the circuit's control points; cut: a dirt shortcut from road index a to b; ramps: jumps on the road (index and the half width they cover); zones: patches of another surface
+// ctrl: the circuit's control points; cut: a dirt shortcut from road index a to b; ramps: jumps on the road (index and the half width they cover); zones: patches of another surface; gravity: how fast a jump comes down, 24 if not given
 // theme: sky from the top down to the horizon, the light, `bounce` the colour of the light coming back up from the
 // ground, `evening` what is different in the evening, `clouds` more or fewer of them, `scenery` the kind of nature (nature.js, surfaces.js), `lamps` the kind of lamps
 const TRACKS = [
@@ -86,6 +90,22 @@ const TRACKS = [
         sky: [0x46489c, 0xf27d92, 0xffc08a], hemi: [0xffd6d8, 0xa27a5c, 0.45], sun: [0xff9c66, 1.7], sunAt: [110, 42, -70], bounce: 0x7d5c48,
         glow: 0xff7a4a, halo: 3, cloudy: [0xffb0a0, 0x9a6ca0], clouds: 0.03, air: [1, 0.82, 0.76],
       },
+    },
+  },
+  {
+    id: 'moon', name: 'Měsíční základna', in: 'na Měsíční základně', gravity: 13,
+    ctrl: [[0, 0], [190, 0], [266, -34], [322, 16], [292, 92], [206, 98], [166, 158], [206, 222], [150, 278], [60, 252], [30, 172], [-44, 138], [-124, 150], [-176, 86], [-150, 10], [-76, -6]],
+    cut: { a: 252, b: 448 },
+    ramps: [{ i: 36, half: 7 }, { i: 640, half: 6 }],
+    zones: [
+      { a: 20, b: 27, lat: [-3.5, 3.5], s: 'boost' }, { a: 214, b: 221, lat: [3, 10], s: 'boost' }, { a: 492, b: 499, lat: [-9, -2], s: 'boost' }, { a: 584, b: 591, lat: [-1, 6], s: 'boost' }, { a: 790, b: 797, lat: [-10, -3], s: 'boost' },
+      { a: 130, b: 150, lat: [1, W], s: 'dust' }, { a: 340, b: 362, lat: [-W, 0], s: 'dust' }, { a: 540, b: 560, lat: [2, W], s: 'dust' }, { a: 716, b: 738, lat: [-W, -1], s: 'dust' },
+    ],
+    theme: {
+      sky: [0x03050d, 0x0a1228, 0x1c2748], fog: [700, 5200], hemi: [0xd4deff, 0x777a88, 0.62], sun: [0xfffaf0, 1.75], sunAt: [60, 95, 70],
+      bounce: 0x5f626c, clouds: -2, scenery: 'moon', lamps: 'globe', swatch: ['#a4a7b0', '#18224a'],
+      // the long night of the Moon, lit by the blue light of the Earth
+      evening: { sky: [0x02030a, 0x081030, 0x1d2a5e], hemi: [0x9db6ff, 0x4f5878, 0.6], sun: [0x9cc4ff, 0.8], sunAt: [90, 62, -30], bounce: 0x36405e, glow: 0x3f6ad8, halo: 1.5, air: [0.6, 0.7, 1] },
     },
   },
 ];
@@ -276,8 +296,8 @@ function buildShortcut() {
   // top. Only the height decides: a polygon offset made the ground win at a flat view, and the dirt then
   // popped up in pieces while driving along it
   ribbonFrom(cutPts, sides, -CUT_W, CUT_W, 0.012, 14, dirtMaterial(kind), false);
-  // hay bales along both edges, off the road
-  const bale = new THREE.CylinderGeometry(0.8, 0.8, 1.6, 24).rotateZ(Math.PI / 2), baleM = strawMaterial();
+  // hay bales along both edges, off the road; on the Moon barrels
+  const bale = new THREE.CylinderGeometry(0.8, 0.8, 1.6, 24).rotateZ(Math.PI / 2), baleM = kind === 'moon' ? std(0xe8852a, { metalness: 0.3, roughness: 0.4 }) : strawMaterial();
   for (let k = 0; k <= n; k += 2) {
     const p = cutPts[k], s = sides[k];
     for (const sd of [-1, 1]) {
@@ -376,7 +396,7 @@ function buildScenery(th, coast) {
   const clearings = [];
   const free = (x, z, r) => nearestFull(x, z, 3).d > LIM + r && (!coast || coast.inland(x, z) > Math.min(r * 0.6, 7)) && !nearCut(x, z, CUT_W + r) && !clearings.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + r);
   const land = {
-    N, W, LIM, free, add, frame: trackFrame, middle: [cx, cz],
+    kind: th.scenery, N, W, LIM, free, add, frame: trackFrame, middle: [cx, cz],
     place: (i, lat) => [P[i].x + S[i].x * lat, P[i].z + S[i].z * lat, headingAt(i)],
     clear: (x, z, r) => clearings.push({ x, z, r }),
     reach: Math.hypot(bb.maxX - cx, bb.maxZ - cz) + 175,
@@ -396,9 +416,11 @@ function buildScenery(th, coast) {
     const x = rnd(bb.minX - 160, bb.maxX + 160), z = rnd(bb.minZ - 160, bb.maxZ + 160);
     if (free(x, z, 5)) spots.push([x, z, rnd(0.75, 1.5), Math.random()]);
   }
-  if (coast) plantIsland(spots, coast, add); else plantAll(th.scenery, spots, add);
+  if (coast) plantIsland(spots, coast, add);
+  else if (th.scenery === 'moon') buildMoon(land, spots, root.lamps);
+  else plantAll(th.scenery, spots, add);
   mountains(th.scenery, cx, cz, land.reach, add);
-  plantGrass(th.scenery, bb, clearings, coast && ((x, z) => LAWN(coast.inland(x, z), x, z) > 0.5));
+  if (th.scenery !== 'moon') plantGrass(th.scenery, bb, clearings, coast && ((x, z) => LAWN(coast.inland(x, z), x, z) > 0.5));
   if (th.scenery !== 'snow') return;
   // snowmen watching the race
   for (let n = 0; n < 16; n++) {
@@ -439,13 +461,14 @@ function buildTrack(tr) {
   const vergeMat = vergeMaterial(kind);
   ribbon(W + 1.6, W + 5, 0.02, 3.4, vergeMat);
   ribbon(-W - 5, -W - 1.6, 0.02, 3.4, vergeMat);
-  const PATCH = { ice: iceMaterial, sand: driftMaterial, water: puddleMaterial }, mats = {};
+  const PATCH = { ice: iceMaterial, sand: driftMaterial, water: puddleMaterial, dust: dustMaterial, boost: padMaterial }, mats = {};
   for (const zn of tr.zones) {
-    // the picture is as long as the patch is wide, so nothing in it is stretched; a pool is one whole picture
+    // the picture is as long as the patch is wide, so nothing in it is stretched; a pool or a heap of dust is one whole picture
     mats[zn.s] ??= PATCH[zn.s]();
-    const m = patch(zn.a, zn.b, zn.lat[0], zn.lat[1], 0.04, zn.s === 'water' ? ((zn.b - zn.a) * SEG) : zn.lat[1] - zn.lat[0], mats[zn.s]);
+    const m = patch(zn.a, zn.b, zn.lat[0], zn.lat[1], 0.04, zn.s === 'water' || zn.s === 'dust' ? (zn.b - zn.a) * SEG : zn.lat[1] - zn.lat[0], mats[zn.s]);
     m.renderOrder = 1;
   }
+  if (mats.boost) addMover(root, mats.boost.userData.run);
   if (tr.cut) buildShortcut();
   for (const r of tr.ramps) {
     const i = r.i;

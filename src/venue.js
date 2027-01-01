@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BufferGeometryUtils } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { col, rnd } from './util.js';
 import { canvasTex, std, mesh } from './render.js';
+import { saucer } from './moon.js';
 
 /* ================= The venue ================= */
 // What people built and brought to the race: the start gantry, the grandstand with its cheering crowd, flags,
@@ -79,21 +80,27 @@ const PERSON = (() => {
   ]);
 })();
 const personMat = new THREE.MeshStandardMaterial({ roughness: 0.75, envMapIntensity: 0.7 });
-personMat.onBeforeCompile = (sh) => {
+const moves = (sh) => {
   sh.uniforms.time = time;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
     attribute float aPart; attribute vec3 iShirt; attribute vec3 iSkin; attribute vec3 iHair; attribute vec3 iMove; uniform float time; varying vec3 vPart;`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
-      vPart = aPart < 0.5 || aPart == 4.0 ? iShirt : aPart == 1.0 || aPart == 5.0 ? iSkin : aPart == 2.0 ? iHair : iHair * 0.35 + vec3(0.03, 0.05, 0.1);
+      vPart = aPart > 5.5 ? vec3(1.0) : aPart < 0.5 || aPart == 4.0 ? iShirt : aPart == 1.0 || aPart == 5.0 ? iSkin : aPart == 2.0 ? iHair : iHair * 0.35 + vec3(0.03, 0.05, 0.1);
       float beat = time * iMove.y + iMove.x, up = max(0.0, transformed.y - 1.1);
-      if (aPart > 3.5) { transformed.x += sin(beat * 2.0) * 0.42 * up * iMove.z; transformed.y -= up * (1.0 - iMove.z) * 1.25; transformed.z += up * (1.0 - iMove.z) * 0.7; }
+      if (aPart > 3.5 && aPart < 5.5) { transformed.x += sin(beat * 2.0) * 0.42 * up * iMove.z; transformed.y -= up * (1.0 - iMove.z) * 1.25; transformed.z += up * (1.0 - iMove.z) * 0.7; }
       transformed.x += sin(beat) * 0.05 * transformed.y;
       transformed.y += abs(sin(beat)) * 0.26 * iMove.z;`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPart;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vPart;');
 };
+personMat.onBeforeCompile = moves;
+// on the Moon everybody wears a helmet
+const HELMET = new THREE.SphereGeometry(0.46, 14, 10).translate(0, 1.64, 0);
+HELMET.setAttribute('aPart', new THREE.Float32BufferAttribute(new Float32Array(HELMET.attributes.position.count).fill(6), 1));
+const helmetMat = new THREE.MeshStandardMaterial({ color: col(0xcfeaff), transparent: true, opacity: 0.34, roughness: 0.05, envMapIntensity: 1.8, depthWrite: false });
+helmetMat.onBeforeCompile = moves;
 const SHIRTS = [0xe8405f, 0xffc02e, 0x0ab09e, 0x3a80f5, 0x7c3fe0, 0xf7662a, 0xf4f2ec, 0x58b04a, 0xff8fb4], SKINS = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac], HAIR = [0x2b1b12, 0x5a3620, 0x9a6a34, 0xd9b15a, 0x15151a, 0xa8432a, 0xe03a50, 0x3a80f5];
 // one crowd standing near together; people: [x, y, z, turn]
-function crowd(people) {
+function crowd(people, helmets) {
   const n = people.length, geo = new THREE.InstancedBufferGeometry().copy(PERSON), m = new THREE.InstancedMesh(geo, personMat, n);
   const put = (name, f, k = 3) => { const a = new Float32Array(n * k); for (let i = 0; i < n; i++) a.set(f(i), i * k); geo.setAttribute(name, new THREE.InstancedBufferAttribute(a, k)); };
   const pick = (list) => () => col(list[Math.floor(Math.random() * list.length)]).toArray();
@@ -106,6 +113,11 @@ function crowd(people) {
   // the bounds of all of them together, so a crowd out of sight is not drawn
   geo.boundingSphere = new THREE.Box3().setFromPoints(people.map((p) => v3(p[0], p[1] + 1, p[2]))).getBoundingSphere(new THREE.Sphere());
   geo.boundingSphere.radius += 2;
+  if (helmets) {
+    const g = new THREE.InstancedBufferGeometry().copy(HELMET), h = new THREE.InstancedMesh(g, helmetMat, n);
+    for (const a of ['iShirt', 'iSkin', 'iHair', 'iMove']) g.setAttribute(a, geo.attributes[a]);
+    h.instanceMatrix = m.instanceMatrix; g.boundingSphere = geo.boundingSphere; h.renderOrder = 2; m.add(h);
+  }
   return m;
 }
 
@@ -222,7 +234,8 @@ function balloon(c1, c2, c3) {
 // place(i, lat): a point beside the road [x, z, heading]; free(x, z, r): nothing else within r metres;
 // clear(x, z, r): keep trees and grass away from there; frame(i, lat): a group standing there;
 // glows: points that shine in the evening
-function buildVenue({ N, W, LIM, place, free, clear, frame, add, middle, glows }) {
+function buildVenue({ N, W, LIM, place, free, clear, frame, add, middle, glows, kind }) {
+  const moon = kind === 'moon';
   frame(0, 0).add(gantry(W + 2.4));
   const seated = [], visitors = [], poles = [];
   const spin = new THREE.Matrix4();
@@ -261,23 +274,23 @@ function buildVenue({ N, W, LIM, place, free, clear, frame, add, middle, glows }
     clear(x, z, 6);
     const fans = [];
     for (let k = 0; k < 7; k++) { const [px, pz] = place((i + k - 3 + N) % N, s * (LIM + rnd(2, 4.6))); fans.push([px, 0, pz, h - s * Math.PI / 2 + rnd(-0.4, 0.4)]); }
-    add(crowd(fans));
+    add(crowd(fans, moon));
     const [fx, fz] = place((i + 5) % N, s * (LIM + 3)); if (free(fx, fz, 1.5)) poles.push([fx, 0, fz]);
   }
-  for (const c of [seated, visitors]) if (c.length) add(crowd(c));
+  for (const c of [seated, visitors]) if (c.length) add(crowd(c, moon));
   flags(poles, add);
   // balloons drifting over the middle of the circuit
   [[-70, 46, 20, 0xef476f, 0xffc93c, 0xf4f1ea], [85, 62, -45, 0x3a86ff, 0xf4f1ea, 0xffc93c], [10, 78, 95, 0x06b6a4, 0xffe08a, 0xef476f], [-150, 70, -80, 0x8338ec, 0xff9ec0, 0xf4f1ea]].forEach(([x, y, z, ...c], n) => {
-    const b = balloon(...c); b.castShadow = false;
-    add(b); floating.push({ b, x: middle[0] + x, y, z: middle[1] + z, p: n * 1.7 });
+    const b = moon ? saucer(c[0]) : balloon(...c); b.castShadow = false;
+    add(b); floating.push({ b, x: middle[0] + x, y: moon ? y * 0.55 : y, z: middle[1] + z, p: n * 1.7, fast: moon ? 7 : 1 });
   });
 }
 function updateVenue(dt) {
   time.value += dt;
   const t = time.value;
-  for (const { b, x, y, z, p } of floating) {
-    b.position.set(x + Math.sin(t * 0.05 + p) * 22, y + Math.sin(t * 0.21 + p) * 3, z + Math.cos(t * 0.04 + p) * 22);
-    b.rotation.y = t * 0.05 + p; b.rotation.z = Math.sin(t * 0.3 + p) * 0.02;
+  for (const { b, x, y, z, p, fast } of floating) {
+    b.position.set(x + Math.sin(t * 0.05 * fast + p) * 22, y + Math.sin(t * 0.21 + p) * 3, z + Math.cos(t * 0.04 * fast + p) * 22);
+    b.rotation.y = t * 0.05 * fast * fast * 0.5 + p; b.rotation.z = Math.sin(t * 0.3 * fast + p) * 0.02 * fast;
   }
 }
 

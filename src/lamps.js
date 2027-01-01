@@ -43,11 +43,17 @@ const TORCH = BufferGeometryUtils.mergeBufferGeometries([
   ...[0.9, 1.8, 2.7].map((y) => new THREE.TorusGeometry(0.13, 0.03, 5, 10).rotateX(Math.PI / 2).translate(0, y, 0)),
 ]);
 const FIRE = new THREE.SphereGeometry(0.27, 10, 8).scale(1, 1.7, 1).translate(0, 4.1, 0);
+const GLOBE_POST = BufferGeometryUtils.mergeBufferGeometries([new THREE.CylinderGeometry(0.09, 0.14, 4.7, 10).translate(0, 2.35, 0), new THREE.CylinderGeometry(0.5, 0.62, 0.35, 14).translate(0, 0.17, 0), new THREE.CylinderGeometry(0.34, 0.16, 0.25, 12).translate(0, 4.75, 0)]);
+const GLOBE = new THREE.SphereGeometry(0.46, 16, 12).translate(0, 5.25, 0);
 // post and light, their colours, and where the head is: how high and how far over the road
 const STYLES = {
   street: { post: POST, bulb: BULB, metal: () => std(0x2a3140, { metalness: 0.5, roughness: 0.45 }), light: 0xfff0cc, y: 7.2, out: 2.6, size: 6 },
   torch: { post: TORCH, bulb: FIRE, metal: () => std(0xa9803f, { roughness: 0.8 }), light: 0xffb54a, y: 4.2, out: 0, size: 5 },
+  // on the Moon white globes with a cool light
+  globe: { post: GLOBE_POST, bulb: GLOBE, metal: () => std(0xdfe4ea, { metalness: 0.3, roughness: 0.4 }), light: 0xe4f1ff, y: 5.2, out: 0, size: 6, tint: [0.62, 0.88, 1.6], glow: [0.5, 0.72, 1] },
 };
+
+const tinted = (m, [r, g, b]) => { const c = m.clone(); c.color.multiply(new THREE.Color(r, g, b)); return c; };
 
 // spots: [x, z, turn]; glows: other lights that only shine [x, y, z, size]
 function buildLamps(spots, glows, style = 'street') {
@@ -56,7 +62,7 @@ function buildLamps(spots, glows, style = 'street') {
   const inst = (geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; g.add(m); return m; };
   const posts = inst(look.post, look.metal()), bulbs = inst(look.bulb, new THREE.MeshBasicMaterial({ color: col(look.light), fog: false }));
   // a wide pool and a brighter one in its middle
-  const pools = [34, 20].map((d, i) => inst(new THREE.PlaneGeometry(d, d).rotateX(-Math.PI / 2), poolMats[i])), pos = [];
+  const pools = [34, 20].map((d, i) => inst(new THREE.PlaneGeometry(d, d).rotateX(-Math.PI / 2), look.tint ? tinted(poolMats[i], look.tint) : poolMats[i])), pos = [];
   posts.castShadow = true;
   for (const p of pools) p.renderOrder = 2;
   spots.forEach(([x, z, turn], i) => {
@@ -68,7 +74,7 @@ function buildLamps(spots, glows, style = 'street') {
   });
   const halo = (list, size) => {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
-    const p = new THREE.Points(geo, new THREE.PointsMaterial({ size, map: soft, color: new THREE.Color(1, 0.72, 0.36), transparent: true, opacity: 0.75, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+    const p = new THREE.Points(geo, new THREE.PointsMaterial({ size, map: soft, color: new THREE.Color(...(look.glow || [1, 0.72, 0.36])), transparent: true, opacity: 0.75, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
     p.renderOrder = 4; g.add(p);
   };
   halo(pos, look.size);

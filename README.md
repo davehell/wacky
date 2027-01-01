@@ -21,15 +21,17 @@ Pak otevři adresu, kterou Vite vypíše (standardně http://localhost:5188).
 
 - šest jezdců — žralok, krokodýl, jelen, nosorožec, zajíček a delfín (bez jmen, poznáš je podle tváře), každý s jinou rychlostí,
   zrychlením a ovládáním
-- čtyři tratě na tři kola proti pěti soupeřům: Slunečný okruh, Zasněžené údolí s kluzkým ledem
-  a sněžením, Pouštní kaňon s písečnými závějemi, které brzdí, a Palmový ostrov s loužemi mořské vody
+- pět tratí na tři kola proti pěti soupeřům: Slunečný okruh, Zasněžené údolí s kluzkým ledem
+  a sněžením, Pouštní kaňon s písečnými závějemi, které brzdí, Palmový ostrov s loužemi mořské vody
+  a Měsíční základna, kde se skáče vysoko a daleko a na silnici jsou turbo pásy
 - realistická příroda, zvířátka zůstávají kreslená: na Slunečném okruhu hory, listnaté i jehličnaté stromy
   a tráva s květinami ve větru, v Zasněženém údolí štíty, smrky pod sněhem, ojíněné břízy a led,
   v Pouštním kaňonu vrstvené skalní stěny, kaktusy a písek zvlněný větrem, na Palmovém ostrově moře
-  s vlnami a pěnou, palmy, pláže a kouřící sopka
+  s vlnami a pěnou, palmy, pláže a kouřící sopka, na Měsíci krátery, hvězdy a Země na obloze
 - lesklé motokáry, od kol létá prach, sníh nebo kouř a zůstávají za nimi stopy
 - tribuna s mávajícími diváky, vlajky, stany a balóny; na loukách ovečky a motýli, na zamrzlém rybníku
-  bruslí tučňáci, v poušti se kutálejí suché keře, na ostrově cupitají krabi a z moře vyskakují delfíni
+  bruslí tučňáci, v poušti se kutálejí suché keře, na ostrově cupitají krabi a z moře vyskakují delfíni,
+  na Měsíci mávají z kráterů mimozemšťánci, jezdí vozítka a startuje raketa
 - denní doba: den, nebo podvečer s lampami, reflektory a nad Zasněženým údolím polární září,
   na ostrově pochodně, světlušky a světlo majáku
 - skoky přes můstky na každé trati (po dopadu malé turbo) a hliněná zkratka se seníky, která
